@@ -70,7 +70,8 @@ internal fun ImmersiveReader(
     }
     val toggle = { barsVisible = !barsVisible }
     // v25.12: while an action runs (play, tasmee, info) a tap anywhere toggles the bars, and no new selection can start.
-    val actionBusy = pendingClear != null || infoAyah != null || state.readerPlaying || state.listening
+    // v25.15: only a REAL running action blocks a new selection. A stale pendingClear (action that never started) used to block long-press, so the circle never appeared.
+    val actionBusy = infoAyah != null || state.readerPlaying || state.listening || state.correctionPlaying || state.openingBasmalaActive
     val scroll = rememberScrollState()
     val ayahY = remember { HashMap<String, Int>() }
     // The shown page follows tasmee; start each new page at its top, then bring the ayah being recited into view.

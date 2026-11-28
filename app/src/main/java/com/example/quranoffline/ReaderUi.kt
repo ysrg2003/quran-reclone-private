@@ -148,10 +148,12 @@ internal fun ActionsCircle(
     val btn = btnDp.dp
     val rPx = with(density) { (btnDp * 1.45f).dp.toPx() }
     val margin = rPx + with(density) { (btn / 2).toPx() } + 4f
-    val w = with(density) { cfg.screenWidthDp.dp.toPx() }
-    val h = with(density) { cfg.screenHeightDp.dp.toPx() }
-    val cx = center.x.coerceIn(margin, (w - margin).coerceAtLeast(margin))
-    val cy = center.y.coerceIn(margin, (h - margin).coerceAtLeast(margin))
+    // v25.15: clamp inside the REAL size of the area the circle is drawn in (not the configuration size), so it is always fully visible.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    val w = constraints.maxWidth.toFloat()
+    val h = constraints.maxHeight.toFloat()
+    val cx = if (w <= 2 * margin) w / 2f else center.x.coerceIn(margin, w - margin)
+    val cy = if (h <= 2 * margin) h / 2f else center.y.coerceIn(margin, h - margin)
     val orange = Color(0xFFE8703A)
     val half = with(density) { (btn / 2).roundToPx() }
     val iconSize = (btnDp * 0.55f).dp
@@ -172,6 +174,7 @@ internal fun ActionsCircle(
                 .clickable(onClickLabel = "إغلاق الدائرة وإلغاء التحديد") { onCloseAll() },
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Default.Close, "إغلاق", tint = Color.White, modifier = Modifier.size(iconSize)) }
+    }
     }
 }
 
