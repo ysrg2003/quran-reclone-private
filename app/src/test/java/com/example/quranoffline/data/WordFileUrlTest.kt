@@ -16,4 +16,13 @@ class WordFileUrlTest {
         assertEquals("https://audio.qurancdn.com/wbw/004_070_005.mp3", QuranComAudio.resolve(src))
         assertEquals("https://audio.qurancdn.com/wbw/001_002_004.mp3", QuranComAudio.resolve(QuranComAudio.word(1, 2, 3, "x", 4)))
     }
+    @Test fun arabicLocaleStillGivesAsciiDigits() {
+        val old = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale("ar", "EG"))
+            println("LOCALE-EVIDENCE default-locale format of 5 = " + "%03d".format(5) + " (codepoint " + "%03d".format(5).last().code + ")")
+            assertEquals("wbw/001_002_003.mp3", QuranComAudio.wordFileUrl("wbw/001_002_004.mp3", 3))
+            assertEquals("https://audio.qurancdn.com/wbw/001_002_003.mp3", QuranComAudio.resolve(QuranComAudio.word(1, 2, 2, "x", 4)))
+        } finally { java.util.Locale.setDefault(old) }
+    }
 }

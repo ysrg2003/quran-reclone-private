@@ -18,7 +18,7 @@ object QuranComAudio {
  fun normalized(text:String)=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFKD).replace(Regex("[\\p{M}ـ]"),"").replace('ٱ','ا').replace('أ','ا').replace('إ','ا').replace('آ','ا')
  /** v25.16: the official API numbers word files with a gap after each pause sign (wbw/004_070_006.mp3 for word 5 of 4:70, the last word points to a file that does not exist).
   * The real files are numbered 1..N by word position, so the file name uses the position. */
- fun wordFileUrl(apiUrl:String,position:Int):String=Regex("_\\d+\\.mp3$").replace(apiUrl,"_%03d.mp3".format(position))
+ fun wordFileUrl(apiUrl:String,position:Int):String=Regex("_\\d+\\.mp3$").replace(apiUrl,"_%03d.mp3".format(java.util.Locale.ROOT,position))
  val wordCountMismatch=setOf("2:181","8:6","13:37","15:7","27:20","36:22","37:130")
  fun isReference(source:String)=source.startsWith("quranapi://")
  private fun read(path:String):JSONObject {
@@ -40,7 +40,7 @@ object QuranComAudio {
     // v25.19: no API call at play time. The word file name is fixed (wbw/SSS_AAA_WWW.mp3, numbered by position) and the app's own word count equals the API's for all
     // ayahs except the 7 in wordCountMismatch (checked against all 114 chapters). The API round trip stalled ~45 s on the user's network.
     run{val cnt=u.rawQuery?.split("&")?.firstOrNull{it.startsWith("count=")}?.substringAfter("=")?.toIntOrNull()
-     if(cnt!=null&&position in 1..cnt&&key !in wordCountMismatch)return media("wbw/%03d_%03d_%03d.mp3".format(surah,ayah,position),"https://audio.qurancdn.com/")}
+     if(cnt!=null&&position in 1..cnt&&key !in wordCountMismatch)return media("wbw/%03d_%03d_%03d.mp3".format(java.util.Locale.ROOT,surah,ayah,position),"https://audio.qurancdn.com/")}
     val verse=read("/verses/by_key/$key?words=true&word_fields=audio_url,text_uthmani,text_imlaei").getJSONObject("verse");require(verse.getString("verse_key")==key);val words=verse.getJSONArray("words");val query=u.rawQuery.split("&").associate{val pair=it.split("=",limit=2);pair[0] to java.net.URLDecoder.decode(pair[1],"UTF-8")};require((0 until words.length()).count{words.getJSONObject(it).getString("char_type_name")=="word"}==query.getValue("count").toInt()){ "Word count differs; refusing guessed alignment" };val matches=(0 until words.length()).map{words.getJSONObject(it)}.filter{it.getInt("position")==position&&it.getString("char_type_name")=="word"};require(matches.size==1){"Exact word audio unavailable"};val row=matches.single();require(normalizedWord(query.getValue("text")) in listOf(normalizedWord(row.getString("text_uthmani")),normalizedWord(row.getString("text_imlaei")))){"Word identity differs; refusing guessed alignment"};media(wordFileUrl(matches.single().getString("audio_url"),position),"https://audio.qurancdn.com/")}
    else->error("Unknown audio reference")
   }

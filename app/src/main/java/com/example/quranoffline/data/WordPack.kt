@@ -9,11 +9,11 @@ class WordPackStore(private val root: File) {
     // v25.16: words_v2. The old "words" folder holds files saved from the official API's shifted urls (wrong word after a pause sign): removed.
     constructor(context: Context) : this(File(context.filesDir, "audio_packs/words_v2").also { File(context.filesDir, "audio_packs/words").takeIf { o -> o.exists() }?.deleteRecursively() })
 
-    fun file(s: Int, a: Int, w: Int) = File(root, "%03d_%03d_%03d.mp3".format(s, a, w))
-    fun part(s: Int, a: Int, w: Int) = File(root, "%03d_%03d_%03d.mp3.part".format(s, a, w))
-    fun index(s: Int) = File(root, "%03d.idx".format(s))
+    fun file(s: Int, a: Int, w: Int) = File(root, "%03d_%03d_%03d.mp3".format(java.util.Locale.ROOT, s, a, w))
+    fun part(s: Int, a: Int, w: Int) = File(root, "%03d_%03d_%03d.mp3.part".format(java.util.Locale.ROOT, s, a, w))
+    fun index(s: Int) = File(root, "%03d.idx".format(java.util.Locale.ROOT, s))
     fun ensureDir() { root.mkdirs() }
-    private fun surahFiles(s: Int) = root.listFiles { f -> f.name.endsWith(".mp3") && f.name.startsWith("%03d_".format(s)) }?.toList().orEmpty()
+    private fun surahFiles(s: Int) = root.listFiles { f -> f.name.endsWith(".mp3") && f.name.startsWith("%03d_".format(java.util.Locale.ROOT, s)) }?.toList().orEmpty()
     fun surahCount(s: Int) = surahFiles(s).size
     fun surahBytes(s: Int) = surahFiles(s).sumOf { it.length() }
     /** One directory pass for all 114 surahs (index 1..114). */
@@ -23,7 +23,7 @@ class WordPackStore(private val root: File) {
         return out
     }
     fun usedBytes() = root.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-    fun deleteSurah(s: Int) { root.listFiles { f -> f.name.startsWith("%03d".format(s)) }?.forEach { it.delete() } }
+    fun deleteSurah(s: Int) { root.listFiles { f -> f.name.startsWith("%03d".format(java.util.Locale.ROOT, s)) }?.forEach { it.delete() } }
     fun deleteAll() { root.deleteRecursively() }
 
     /** Index lines: "n<TAB>ayah<TAB>wordCount" and "w<TAB>ayah<TAB>pos<TAB>imlaei<TAB>uthmani" (normalized). */
