@@ -354,6 +354,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                     ?: page(prepared.allAyahs, prepared.metadata, finalPage)
                 val finalSurah = finalVisible.firstOrNull()?.surah ?: state.value.selectedSurah
                 val finalSurahAyahs = prepared.repository.ayahsForSurah(finalSurah)
+                runCatching { val dm = getApplication<Application>().resources.displayMetrics; LineFitCache.warmFromSaved(getApplication<Application>(), prepared.wordReferenceLayout, finalPage, dm.density, getApplication<Application>().resources.configuration.fontScale, state.value.correctionSettings.mushafTextScale) }
                 state.value = state.value.copy(
                     ayahs = finalVisible,
                     allAyahs = prepared.allAyahs,

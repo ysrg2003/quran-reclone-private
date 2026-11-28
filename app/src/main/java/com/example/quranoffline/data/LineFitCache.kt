@@ -53,6 +53,12 @@ object LineFitCache {
         return Fit(m, sx, extra, boost)
     }
 
+    /** v25.22: at app start, once the layout is loaded, precompute every page with the width saved from the last run (no need to wait for the first rendered line). */
+    fun warmFromSaved(context: Context, layout: WordReferenceLayout?, currentPage: Int, density: Float, fontScale: Float, textScale: Float) {
+        val w = context.applicationContext.getSharedPreferences("line_fit", Context.MODE_PRIVATE).getInt("lastWidthPx", 0)
+        if (w > 0) ensure(context, layout, currentPage, w, density, fontScale, textScale)
+    }
+
     /** Called when the real line width is known. Starts one background precompute per key; nearby pages first. */
     fun ensure(context: Context, layout: WordReferenceLayout?, currentPage: Int, widthPx: Int, density: Float, fontScale: Float, textScale: Float) {
         if (layout == null || widthPx <= 0) return

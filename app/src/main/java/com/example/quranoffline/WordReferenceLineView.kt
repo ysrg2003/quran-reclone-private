@@ -179,12 +179,7 @@ internal fun WordReferenceLineView(
                     if (selectedKeys.isEmpty() && playing.isEmpty()) base else buildAnnotatedString {
                         append(base)
                         // v25.18: the selection tint used to be painted OVER the green/red word marks (so tasmee on a selection showed no marks). Paint it only where no mark exists.
-                        val marked = base.spanStyles.filter { it.item.background != Color.Unspecified }.map { it.start to it.end }.sortedBy { it.first }
-                        selectedKeys.forEach { (_, st, en) ->
-                            var cur = st
-                            marked.forEach { (a, b) -> if (b > cur && a < en) { if (a > cur) addStyle(SpanStyle(background = appearance.selectedHighlight), cur, a); cur = maxOf(cur, b) } }
-                            if (cur < en) addStyle(SpanStyle(background = appearance.selectedHighlight), cur, en)
-                        }
+                        selectedKeys.forEach { (_, st, en) -> paintSelectionAroundMarks(this, base, st, en, appearance.selectedHighlight) }
                         playing.forEach { (_, st, en) -> if (en > st) addStyle(SpanStyle(background = appearance.playingHighlight), st, en) }
                         // v25.10: same look as tasmee: words already recited in the playing ayah get the tasmee 'matched' colour, following the reciter's audio
                         if (state.readerWordIndex >= 0 && playKey != null) playingWordSpans(line, ayahsByKey[playKey], playKey, state.readerWordIndex).forEach { (st, en) -> addStyle(SpanStyle(background = Color(0xFF5CB889).copy(alpha = 0.34f)), st, en) }
@@ -355,4 +350,12 @@ private fun withSpaceSpacing(base: androidx.compose.ui.text.AnnotatedString, ext
         append(base)
         base.text.forEachIndexed { i, c -> if (c == ' ') addStyle(SpanStyle(letterSpacing = extra), i, i + 1) }
     }
+}
+
+/** v25.22: paints the selection tint on [st, en) only where [base] has no background mark (green/red word marks must stay visible). */
+internal fun paintSelectionAroundMarks(b: AnnotatedString.Builder, base: AnnotatedString, st: Int, en: Int, tint: Color) {
+    val marked = base.spanStyles.filter { it.item.background != Color.Unspecified }.map { it.start to it.end }.sortedBy { it.first }
+    var cur = st
+    marked.forEach { (a, e) -> if (e > cur && a < en) { if (a > cur) b.addStyle(SpanStyle(background = tint), cur, a); cur = maxOf(cur, e) } }
+    if (cur < en) b.addStyle(SpanStyle(background = tint), cur, en)
 }
