@@ -219,6 +219,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         previewLoadJob = loadPreview()
+        viewModelScope.launch(Dispatchers.IO) { runCatching { AudioDownloadManager.get(application).autoStartWords() } } // v25.20: word audio pack downloads on its own
         loadAssets(if (BuildConfig.OFFLINE_DISTRIBUTION) AssetMode.DOWNLOAD else AssetMode.STREAM)
     }
 

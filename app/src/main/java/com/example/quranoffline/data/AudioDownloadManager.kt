@@ -14,6 +14,13 @@ class AudioDownloadManager private constructor(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("quran_audio_download", Context.MODE_PRIVATE)
     private val sizes = context.getSharedPreferences("quran_audio_sizes", Context.MODE_PRIVATE)
+    // v25.20: words moved to words_v2 in v25.16; sizes measured for the old (shifted) pack would make 'download all words' skip every surah. Reset once.
+    init {
+        if (!prefs.getBoolean("words_v2_sizes_reset", false)) {
+            val e = sizes.edit(); (1..114).forEach { e.remove("w_$it") }; e.apply()
+            prefs.edit().putBoolean("words_v2_sizes_reset", true).apply()
+        }
+    }
     private val pool = Executors.newFixedThreadPool(1)
     private val measurePool = Executors.newFixedThreadPool(1)
     private val cancel = ConcurrentHashMap<Int, Boolean>()
@@ -196,7 +203,7 @@ class AudioDownloadManager private constructor(private val context: Context) {
                 var done = 0
                 for (s in 1..114) {
                     if (bulkCancel) { _bulk.value = BulkState(kind, false, s, done, "موقوف مؤقتًا، يمكن المتابعة"); return@execute }
-                    val have = if (kind == BulkKind.AYAH) store(reciter).surahCount(s) == ayahCounts[s - 1] else wordSurahSize(s) != null
+                    val have = if (kind == BulkKind.AYAH) store(reciter).surahCount(s) == ayahCounts[s - 1] else (wordSurahSize(s) != null && wordStore.surahCount(s) > 0)
                     if (have) { done++; continue }
                     val need = if (kind == BulkKind.AYAH) (surahSize(reciter, s) ?: ayahCounts[s - 1] * 250_000L) else (wordSurahSize(s) ?: 8_000_000L)
                     if (freeBytes() < need + 100L * 1024 * 1024) { _bulk.value = BulkState(kind, false, s, done, "توقف: المساحة غير كافية عند السورة $s"); return@execute }
@@ -229,6 +236,17 @@ class AudioDownloadManager private constructor(private val context: Context) {
         return r
     }
     fun pauseBulk() { bulkCancel = true }
+
+    /** v25.20: on every app start, fetch the word audio pack (words_v2) in the background if it is incomplete, network is allowed (Wi-Fi-only setting respected) and space is enough.
+     *  Resumable: finished surahs are skipped and a surah download continues from the files already saved. */
+    fun autoStartWords() {
+        if (_bulk.value.running) return
+        if (!networkAllowed()) return
+        val complete = (1..114).all { wordSurahSize(it) != null && wordStore.surahCount(it) > 0 }
+        if (complete) return
+        if (freeBytes() < 6L * 1024 * 1024 * 1024) { _bulk.value = BulkState(BulkKind.WORDS, false, 0, 0, "لم يبدأ تنزيل الكلمات تلقائيًا: المساحة الحرة أقل من 6 جيجابايت"); return }
+        startBulk(BulkKind.WORDS, 0, emptyList())
+    }
 
     companion object {
         const val TOTAL_WORDS = 77_430L
