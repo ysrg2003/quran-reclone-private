@@ -11,4 +11,9 @@ class WordFileUrlTest {
         assertEquals("https://audio.qurancdn.com/wbw/004_070_005.mp3", QuranComAudio.media(QuranComAudio.wordFileUrl("wbw/004_070_006.mp3", 5), "https://audio.qurancdn.com/"))
         assertEquals("https://audio.qurancdn.com/wbw/001_001_002.mp3", QuranComAudio.media(QuranComAudio.wordFileUrl("wbw/001_001_002.mp3", 2), "https://audio.qurancdn.com/"))
     }
+    @Test fun resolveWithoutNetwork() {
+        val src = QuranComAudio.word(4, 70, 4, "\u0648\u0643\u0641\u0649", 7) // word 5 (index 4)
+        assertEquals("https://audio.qurancdn.com/wbw/004_070_005.mp3", QuranComAudio.resolve(src))
+        assertEquals("https://audio.qurancdn.com/wbw/001_002_004.mp3", QuranComAudio.resolve(QuranComAudio.word(1, 2, 3, "x", 4)))
+    }
 }

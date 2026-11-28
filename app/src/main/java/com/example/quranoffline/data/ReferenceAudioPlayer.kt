@@ -306,7 +306,9 @@ class ReferenceAudioPlayer(private val context: Context) {
             } else {
                 mediaPlayer.setDataSource(source)
             }
+            val preparedFlag = BooleanArray(1)
             mediaPlayer.setOnPreparedListener { prepared ->
+                preparedFlag[0] = true
                 if (player !== prepared) {
                     runCatching { prepared.release() }
                     closeDescriptor()
@@ -373,6 +375,20 @@ class ReferenceAudioPlayer(private val context: Context) {
                 true
             }
             player = mediaPlayer
+            if (onError != null) {
+                // v25.19: a word clip that does not become ready in 6 s is abandoned and the ayah-file clip plays instead.
+                val wd = Runnable {
+                    if (player === mediaPlayer && !preparedFlag[0]) {
+                        android.util.Log.e("QuranAudio", "word clip not ready in 6 s src=${source.substringBefore('?')}")
+                        lastAudioError = "timeout 6s src=${source.substringBefore('?')}"
+                        player = null; stopRunnable = null
+                        runCatching { mediaPlayer.release() }
+                        closeDescriptor()
+                        onError()
+                    }
+                }
+                mainHandler.postDelayed(wd, 6000)
+            }
             mediaPlayer.prepareAsync()
         } catch (_: Throwable) {
             mediaPlayer.release()
