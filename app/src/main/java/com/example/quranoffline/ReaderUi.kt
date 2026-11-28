@@ -153,6 +153,8 @@ internal fun ActionsCircle(
     // v25.15: clamp inside the REAL size of the area the circle is drawn in (not the configuration size), so it is always fully visible.
     // v25.17: `center` is in WINDOW coordinates; convert with this box's own window position so it lands under the finger whatever insets/padding surround it.
     var origin by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
+    // v25.18 (device screenshot): in an RTL layout a child is placed at the RIGHT edge and absoluteOffset then pushed it further right, off-screen. Lay the circle out left-to-right.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().androidx_onPos { origin = it }) {
     val w = constraints.maxWidth.toFloat()
     val h = constraints.maxHeight.toFloat()
@@ -179,6 +181,7 @@ internal fun ActionsCircle(
                 .clickable(onClickLabel = "إغلاق الدائرة وإلغاء التحديد") { onCloseAll() },
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Default.Close, "إغلاق", tint = Color.White, modifier = Modifier.size(iconSize)) }
+    }
     }
     }
 }

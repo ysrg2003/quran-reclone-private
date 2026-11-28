@@ -122,7 +122,7 @@ class ReferenceAudioPlayer(private val context: Context) {
             if (wholeAyah == null) {
                 repeat(normalized.wordRepeatCount) {
                     val segment = firstWord.takeIf { firstWordSource == source }?.withCorrectionPadding(normalized, previousWord, nextWord)
-                    add(PlaybackItem(firstWordSource, segment, isWholeAyah = false, assetPath = firstWordAssetPath))
+                    add(PlaybackItem(firstWordSource, segment, isWholeAyah = false, assetPath = firstWordAssetPath, fallbackSource = source.takeIf { firstWordSource != source }, fallbackSegment = firstWord.withCorrectionPadding(normalized, previousWord, nextWord)))
                 }
             } else {
                 if (normalized.playFirstErrorBeforeWholeAyah) {
@@ -133,6 +133,8 @@ class ReferenceAudioPlayer(private val context: Context) {
                                 firstWord.takeIf { firstWordSource == source }?.withCorrectionPadding(normalized, previousWord, nextWord),
                                 isWholeAyah = false,
                                 assetPath = firstWordAssetPath,
+                                fallbackSource = source.takeIf { firstWordSource != source },
+                                fallbackSegment = firstWord.withCorrectionPadding(normalized, previousWord, nextWord),
                             ),
                         )
                     }
@@ -194,11 +196,14 @@ class ReferenceAudioPlayer(private val context: Context) {
         next()
     }
 
+    @Volatile var lastAudioError: String? = null
     private data class PlaybackItem(
         val source: String,
         val segment: TimingSegment?,
         val isWholeAyah: Boolean,
         val assetPath: String? = null,
+        val fallbackSource: String? = null,
+        val fallbackSegment: TimingSegment? = null,
     )
 
     private fun playSequence(
@@ -219,7 +224,7 @@ class ReferenceAudioPlayer(private val context: Context) {
             }
             val item = items[index++]
             if (item.isWholeAyah) onWholeAyahStarted()
-            playDataSource(item.source, item.assetPath, item.segment) {
+            val after: () -> Unit = {
                 if (index < items.size && pauseBetweenPartsMs > 0) {
                     val delayedNext = Runnable {
                         nextSequenceRunnable = null
@@ -231,6 +236,8 @@ class ReferenceAudioPlayer(private val context: Context) {
                     playNext()
                 }
             }
+            val fb: (() -> Unit)? = item.fallbackSource?.let { fs -> { playDataSource(fs, null, item.fallbackSegment, after) } }
+            playDataSourceFb(item.source, item.assetPath, item.segment, fb, after)
         }
         playNext()
     }
@@ -238,10 +245,14 @@ class ReferenceAudioPlayer(private val context: Context) {
     private fun playDataSource(source: String, startMs: Int, endMs: Int, onFinished: () -> Unit) =
         playDataSource(source, null, TimingSegment(0, 0, startMs, endMs), onFinished)
 
-    private fun playDataSource(
+    private fun playDataSource(source: String, assetPath: String?, segment: TimingSegment?, onFinished: () -> Unit) =
+        playDataSourceFb(source, assetPath, segment, null, onFinished)
+
+    private fun playDataSourceFb(
         source: String,
         assetPath: String?,
         segment: TimingSegment?,
+        fallback: (() -> Unit)?,
         onFinished: () -> Unit,
     ) {
         stop()
@@ -254,8 +265,14 @@ class ReferenceAudioPlayer(private val context: Context) {
                 mainHandler.post{if(ticket==audioGeneration){resolved.onSuccess{url->
                     // API ayah files and physical word files are played completely.
                     // Old estimated offsets never apply to a different recording.
-                    playResolvedDataSource(url,null,null,onFinished)
-                }.onFailure{android.widget.Toast.makeText(context,"تعذر جلب الصوت من Quran.com. تحقق من الإنترنت وحاول مجددًا.",android.widget.Toast.LENGTH_LONG).show();onFinished()}}}
+                    playResolvedDataSource(url,null,null,onFinished,fallback)
+                }.onFailure{e->
+                    // v25.18: log the exact reason (class, message, source reference) and fall back to the ayah-file clip when one is available.
+                    val why="${e.javaClass.simpleName}: ${e.message?.take(160)} src=${source.substringBefore('?')}"
+                    android.util.Log.e("QuranAudio","audio resolve failed $why")
+                    lastAudioError=why
+                    if(fallback!=null){android.widget.Toast.makeText(context,"تعذر صوت الكلمة المستقل؛ يُشغَّل مقطعها من ملف الآية. ($why)",android.widget.Toast.LENGTH_LONG).show();fallback()}
+                    else{android.widget.Toast.makeText(context,"تعذر جلب الصوت من Quran.com. تحقق من الإنترنت وحاول مجددًا. ($why)",android.widget.Toast.LENGTH_LONG).show();onFinished()}}}}
             }
             return
         }
@@ -274,7 +291,7 @@ class ReferenceAudioPlayer(private val context: Context) {
         val p=u.path.trim('/').split('/');AudioPackStore(context, Reciters.currentId).localAyah(p[0].toInt(),p[1].toInt())
     }.getOrNull()
 
-    private fun playResolvedDataSource(source:String,assetPath:String?,segment:TimingSegment?,onFinished:()->Unit){
+    private fun playResolvedDataSource(source:String,assetPath:String?,segment:TimingSegment?,onFinished:()->Unit,onError:(()->Unit)?=null){
         val mediaPlayer = MediaPlayer()
         try {
             val openedDescriptor = assetPath?.let { context.assets.openFd(it) }
@@ -345,12 +362,14 @@ class ReferenceAudioPlayer(private val context: Context) {
                 stopRunnable = stop
                 mainHandler.postDelayed(stop, (safeEnd - safeStart).toLong() + 80L)
             }
-            mediaPlayer.setOnErrorListener { _, _, _ ->
+            mediaPlayer.setOnErrorListener { _, what, extra ->
+                android.util.Log.e("QuranAudio", "MediaPlayer error what=$what extra=$extra src=${source.substringBefore('?')}")
+                lastAudioError = "MediaPlayer what=$what extra=$extra src=${source.substringBefore('?')}"
                 if (player === mediaPlayer) player = null
                 stopRunnable = null
                 mediaPlayer.release()
                 closeDescriptor()
-                onFinished()
+                if (onError != null) onError() else onFinished()
                 true
             }
             player = mediaPlayer

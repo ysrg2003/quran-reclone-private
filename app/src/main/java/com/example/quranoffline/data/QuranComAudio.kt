@@ -22,7 +22,7 @@ object QuranComAudio {
  fun isReference(source:String)=source.startsWith("quranapi://")
  private fun read(path:String):JSONObject {
   val c=URI(API+path).toURL().openConnection()as HttpURLConnection
-  try{c.connectTimeout=15000;c.readTimeout=30000;c.setRequestProperty("Accept","application/json");check(c.responseCode==200){"Quran.com audio metadata HTTP ${c.responseCode}"};val raw=c.inputStream.bufferedReader().use{it.readText()};require(raw.length<=2000000);return JSONObject(raw)}finally{c.disconnect()}
+  try{c.connectTimeout=15000;c.readTimeout=30000;c.setRequestProperty("Accept","application/json");check(c.responseCode==200){"HTTP ${c.responseCode} $path"};val raw=c.inputStream.bufferedReader().use{it.readText()};require(raw.length<=2000000);return JSONObject(raw)}finally{c.disconnect()}
  }
  fun media(value:String,base:String):String {
   val uri=URI(if(value.startsWith("//"))"https:$value"else value).let{if(it.isAbsolute)it else URI(base).resolve(it)}

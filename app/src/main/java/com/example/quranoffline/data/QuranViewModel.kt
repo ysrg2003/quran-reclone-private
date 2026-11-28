@@ -1391,7 +1391,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         val ayah = state.value.allAyahs.getOrNull(request.ayahIndex) ?: return finishCorrectionPlayback()
         val timings = timingRepository.forAyah(ayah.surah, ayah.ayah)
         val firstWord = TimingWordMapper.forWord(ayah, timings, request.localWordIndex)
-            ?: return finishCorrectionPlayback()
+            ?: run { finishCorrectionPlayback(); state.value = state.value.copy(notice = "تعذر تحديد مقطع الكلمة ${request.localWordIndex + 1} في ${ayah.surah}:${ayah.ayah} (لا توجد توقيتات)."); return }
         val previousWord = timings.getOrNull(request.localWordIndex - 1)
         val nextWord = timings.getOrNull(request.localWordIndex + 1)
         val wholeAyah = if (request.readWholeAyah) TimingWordMapper.wholeAyah(ayah, timings) else null

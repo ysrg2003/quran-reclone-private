@@ -178,7 +178,13 @@ internal fun WordReferenceLineView(
                     val base = annotatedWordReferenceLine(line, state, ayahsByKey, ayahIndexByKey, wordOffsets, textColor, revealJudged)
                     if (selectedKeys.isEmpty() && playing.isEmpty()) base else buildAnnotatedString {
                         append(base)
-                        selectedKeys.forEach { (_, st, en) -> if (en > st) addStyle(SpanStyle(background = appearance.selectedHighlight), st, en) }
+                        // v25.18: the selection tint used to be painted OVER the green/red word marks (so tasmee on a selection showed no marks). Paint it only where no mark exists.
+                        val marked = base.spanStyles.filter { it.item.background != Color.Unspecified }.map { it.start to it.end }.sortedBy { it.first }
+                        selectedKeys.forEach { (_, st, en) ->
+                            var cur = st
+                            marked.forEach { (a, b) -> if (b > cur && a < en) { if (a > cur) addStyle(SpanStyle(background = appearance.selectedHighlight), cur, a); cur = maxOf(cur, b) } }
+                            if (cur < en) addStyle(SpanStyle(background = appearance.selectedHighlight), cur, en)
+                        }
                         playing.forEach { (_, st, en) -> if (en > st) addStyle(SpanStyle(background = appearance.playingHighlight), st, en) }
                         // v25.10: same look as tasmee: words already recited in the playing ayah get the tasmee 'matched' colour, following the reciter's audio
                         if (state.readerWordIndex >= 0 && playKey != null) playingWordSpans(line, ayahsByKey[playKey], playKey, state.readerWordIndex).forEach { (st, en) -> addStyle(SpanStyle(background = Color(0xFF5CB889).copy(alpha = 0.34f)), st, en) }
