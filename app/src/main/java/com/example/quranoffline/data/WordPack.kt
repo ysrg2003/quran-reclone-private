@@ -6,7 +6,8 @@ import org.json.JSONObject
 
 /** Private storage for per-word audio (Quran.com wbw files). One index file per surah guards against misaligned words. */
 class WordPackStore(private val root: File) {
-    constructor(context: Context) : this(File(context.filesDir, "audio_packs/words"))
+    // v25.16: words_v2. The old "words" folder holds files saved from the official API's shifted urls (wrong word after a pause sign): removed.
+    constructor(context: Context) : this(File(context.filesDir, "audio_packs/words_v2").also { File(context.filesDir, "audio_packs/words").takeIf { o -> o.exists() }?.deleteRecursively() })
 
     fun file(s: Int, a: Int, w: Int) = File(root, "%03d_%03d_%03d.mp3".format(s, a, w))
     fun part(s: Int, a: Int, w: Int) = File(root, "%03d_%03d_%03d.mp3.part".format(s, a, w))
@@ -87,7 +88,8 @@ class WordDownloader(
                     if (w.getString("char_type_name") != "word") continue
                     n++
                     val pos = w.getInt("position")
-                    out += Entry(a, pos, QuranComAudio.media(w.getString("audio_url"), "https://audio.qurancdn.com/"))
+                    val au = w.optString("audio_url", "")
+                    if (au.isNotBlank() && au != "null") out += Entry(a, pos, QuranComAudio.media(QuranComAudio.wordFileUrl(au, pos), "https://audio.qurancdn.com/"))
                     idx += "w\t$a\t$pos\t${QuranComAudio.normalized(w.optString("text_imlaei"))}\t${QuranComAudio.normalized(w.optString("text_uthmani"))}"
                 }
                 idx += "n\t$a\t$n"

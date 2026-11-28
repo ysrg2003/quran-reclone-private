@@ -16,6 +16,9 @@ object QuranComAudio {
   .replace('\u0629','\u0647') // ta marbuta and ha are the same sound
  private val waqfMarks=Regex("[\\u0615\\u06D6-\\u06ED]")
  fun normalized(text:String)=java.text.Normalizer.normalize(text,java.text.Normalizer.Form.NFKD).replace(Regex("[\\p{M}ـ]"),"").replace('ٱ','ا').replace('أ','ا').replace('إ','ا').replace('آ','ا')
+ /** v25.16: the official API numbers word files with a gap after each pause sign (wbw/004_070_006.mp3 for word 5 of 4:70, the last word points to a file that does not exist).
+  * The real files are numbered 1..N by word position, so the file name uses the position. */
+ fun wordFileUrl(apiUrl:String,position:Int):String=Regex("_\\d+\\.mp3$").replace(apiUrl,"_%03d.mp3".format(position))
  fun isReference(source:String)=source.startsWith("quranapi://")
  private fun read(path:String):JSONObject {
   val c=URI(API+path).toURL().openConnection()as HttpURLConnection
@@ -32,7 +35,7 @@ object QuranComAudio {
   val key="$surah:$ayah"
   return when(u.host){
    "ayah"->{require(parts.size==2);val root=read("/recitations/${Reciters.currentId}/by_ayah/$key");val rows=root.getJSONArray("audio_files");require(rows.length()==1);val row=rows.getJSONObject(0);require(row.getString("verse_key")==key);media(row.getString("url"),"https://verses.quran.com/")}
-   "word"->{require(parts.size==3);val position=parts[2].toInt();val verse=read("/verses/by_key/$key?words=true&word_fields=audio_url,text_uthmani,text_imlaei").getJSONObject("verse");require(verse.getString("verse_key")==key);val words=verse.getJSONArray("words");val query=u.rawQuery.split("&").associate{val pair=it.split("=",limit=2);pair[0] to java.net.URLDecoder.decode(pair[1],"UTF-8")};require((0 until words.length()).count{words.getJSONObject(it).getString("char_type_name")=="word"}==query.getValue("count").toInt()){ "Word count differs; refusing guessed alignment" };val matches=(0 until words.length()).map{words.getJSONObject(it)}.filter{it.getInt("position")==position&&it.getString("char_type_name")=="word"};require(matches.size==1){"Exact word audio unavailable"};val row=matches.single();require(normalizedWord(query.getValue("text")) in listOf(normalizedWord(row.getString("text_uthmani")),normalizedWord(row.getString("text_imlaei")))){"Word identity differs; refusing guessed alignment"};media(matches.single().getString("audio_url"),"https://audio.qurancdn.com/")}
+   "word"->{require(parts.size==3);val position=parts[2].toInt();val verse=read("/verses/by_key/$key?words=true&word_fields=audio_url,text_uthmani,text_imlaei").getJSONObject("verse");require(verse.getString("verse_key")==key);val words=verse.getJSONArray("words");val query=u.rawQuery.split("&").associate{val pair=it.split("=",limit=2);pair[0] to java.net.URLDecoder.decode(pair[1],"UTF-8")};require((0 until words.length()).count{words.getJSONObject(it).getString("char_type_name")=="word"}==query.getValue("count").toInt()){ "Word count differs; refusing guessed alignment" };val matches=(0 until words.length()).map{words.getJSONObject(it)}.filter{it.getInt("position")==position&&it.getString("char_type_name")=="word"};require(matches.size==1){"Exact word audio unavailable"};val row=matches.single();require(normalizedWord(query.getValue("text")) in listOf(normalizedWord(row.getString("text_uthmani")),normalizedWord(row.getString("text_imlaei")))){"Word identity differs; refusing guessed alignment"};media(wordFileUrl(matches.single().getString("audio_url"),position),"https://audio.qurancdn.com/")}
    else->error("Unknown audio reference")
   }
  }
