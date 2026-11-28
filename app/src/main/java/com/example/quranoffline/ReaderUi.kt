@@ -14,6 +14,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -147,13 +149,16 @@ internal fun ActionsCircle(
     val density = LocalDensity.current
     val btn = btnDp.dp
     val rPx = with(density) { (btnDp * 1.45f).dp.toPx() }
-    val margin = rPx + with(density) { (btn / 2).toPx() } + 4f
+    val margin = rPx + with(density) { (btn / 2).toPx() }
     // v25.15: clamp inside the REAL size of the area the circle is drawn in (not the configuration size), so it is always fully visible.
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // v25.17: `center` is in WINDOW coordinates; convert with this box's own window position so it lands under the finger whatever insets/padding surround it.
+    var origin by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Offset.Zero) }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().androidx_onPos { origin = it }) {
     val w = constraints.maxWidth.toFloat()
     val h = constraints.maxHeight.toFloat()
-    val cx = if (w <= 2 * margin) w / 2f else center.x.coerceIn(margin, w - margin)
-    val cy = if (h <= 2 * margin) h / 2f else center.y.coerceIn(margin, h - margin)
+    val lx = center.x - origin.x; val ly = center.y - origin.y
+    val cx = if (w <= 2 * margin) w / 2f else lx.coerceIn(margin, w - margin)
+    val cy = if (h <= 2 * margin) h / 2f else ly.coerceIn(margin, h - margin)
     val orange = Color(0xFFE8703A)
     val half = with(density) { (btn / 2).roundToPx() }
     val iconSize = (btnDp * 0.55f).dp
@@ -292,3 +297,5 @@ internal fun TasmeeRangeSheet(
     }
     if (custom) CustomListenDialog(state, surah, ayah, title = "تسميع مخصص", goLabel = "ابدأ", withRepeat = false, onDismiss = { custom = false }, onGo = { a, b, c, d, _ -> custom = false; onDismiss(); onCustom(a, b, c, d) })
 }
+
+private fun Modifier.androidx_onPos(cb: (Offset) -> Unit): Modifier = this.onGloballyPositioned { cb(it.positionInWindow()) }

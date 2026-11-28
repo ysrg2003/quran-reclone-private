@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,6 +56,7 @@ internal fun ImmersiveReader(
     var listenAnchor by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var tasmeeRange by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var infoAyah by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val rootOrigin = remember { floatArrayOf(0f, 0f) } // v25.17: window position of the reader box
     val lastTouch = remember { floatArrayOf(0f, 0f) } // plain array: updating it never recomposes
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val context = LocalContext.current
@@ -84,11 +86,11 @@ internal fun ImmersiveReader(
     }
     val scale = state.correctionSettings.mushafTextScale
     Box(
-        Modifier.fillMaxSize().background(LocalAppearance.current.paper).pointerInput(Unit) {
+        Modifier.fillMaxSize().onGloballyPositioned { val p = it.positionInWindow(); rootOrigin[0] = p.x; rootOrigin[1] = p.y }.background(LocalAppearance.current.paper).pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
                     val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-                    e.changes.firstOrNull()?.takeIf { it.pressed }?.let { lastTouch[0] = it.position.x; lastTouch[1] = it.position.y }
+                    e.changes.firstOrNull()?.takeIf { it.pressed }?.let { lastTouch[0] = it.position.x + rootOrigin[0]; lastTouch[1] = it.position.y + rootOrigin[1] }
                 }
             }
         },
@@ -244,7 +246,7 @@ internal fun ImmersiveReader(
         val firstSel = state.selectedAyahIndices.firstOrNull()?.let { state.allAyahs.getOrNull(it) }
         if (firstSel != null && circleClosedFor != state.selectedAyahIndices) {
             val rs = firstSel.surah; val ra = firstSel.ayah
-            val shown = if (radialCenter == androidx.compose.ui.geometry.Offset.Zero) androidx.compose.ui.geometry.Offset(view.width * 0.85f, view.height * 0.5f) else radialCenter
+            val shown = if (radialCenter == androidx.compose.ui.geometry.Offset.Zero) androidx.compose.ui.geometry.Offset(view.width * 0.85f + rootOrigin[0], view.height * 0.5f + rootOrigin[1]) else radialCenter
             // Actions use the whole selection (first to last selected ayah). The circle stays until its middle button is tapped.
             ActionsCircle(
                 center = shown,
