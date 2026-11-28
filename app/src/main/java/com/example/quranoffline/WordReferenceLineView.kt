@@ -134,6 +134,7 @@ internal fun WordReferenceLineView(
             // spacePx widens the spaces between words when the line is still short. Never changes the text or the line breaks.
             val fontFit = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
             val spacePx = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            val boostState = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
             val nSpaces = androidx.compose.runtime.remember(line) { line.text.count { it == ' ' } }
             val densityNow = androidx.compose.ui.platform.LocalDensity.current
             val tapCb = androidx.compose.runtime.rememberUpdatedState(Triple(onPlainTap, onTapAyah, onOpenAyahActions))
@@ -184,14 +185,20 @@ internal fun WordReferenceLineView(
                     layoutHolder[0] = r
                     if (!centered && r.lineCount == 1 && r.size.width > 0) {
                         val ink = r.getLineRight(0) - r.getLineLeft(0)
-                        val natural = (ink - spacePx.floatValue * nSpaces) / fontFit.floatValue // ink at font scale 1, no extra spacing
+                        val natural = (ink - spacePx.floatValue * nSpaces) / fontFit.floatValue // ink at font multiplier 1, no extra spacing
                         if (natural > 0f) {
-                            val total = r.size.width / natural
+                            // v25.14: the font follows the real available width (measured here, per line, at runtime), so every phone,
+                            // tablet, rotation or split-screen starts from the same proportions; the rest is fitted per line.
+                            val wDp = r.size.width / densityNow.density
+                            val boost = (wDp / 368f).coerceIn(0.7f, 1.9f)
+                            val total = r.size.width / (natural * boost)
                             val sx = total.coerceIn(0.92f, 1.12f)
                             val fs = if (total < 0.92f) total / 0.92f else 1f
-                            val extra = if (total > 1.12f && nSpaces > 0 && total <= 1.8f) (r.size.width / 1.12f - natural) / nSpaces else 0f
+                            val m = boost * fs
+                            if (kotlin.math.abs(boost - boostState.floatValue) > 0.004f) boostState.floatValue = boost
+                            val extra = if (total > 1.12f && nSpaces > 0 && total <= 1.8f) (r.size.width / 1.12f - natural * m) / nSpaces else 0f
+                            if (kotlin.math.abs(m - fontFit.floatValue) > 0.004f) fontFit.floatValue = m
                             if (kotlin.math.abs(sx - fitState.floatValue) > 0.004f) fitState.floatValue = sx
-                            if (kotlin.math.abs(fs - fontFit.floatValue) > 0.004f) fontFit.floatValue = fs
                             if (kotlin.math.abs(extra - spacePx.floatValue) > 0.5f) spacePx.floatValue = extra
                         }
                     }
@@ -203,7 +210,7 @@ internal fun WordReferenceLineView(
                 fontSize = if (centered) fontSize else fontSize * fontFit.floatValue,
                 color = if (state.hidden && !revealJudged) Color.Transparent else textColor,
                 textAlign = if (centered) TextAlign.Center else TextAlign.Right,
-                lineHeight = (34f * textScale).sp,
+                lineHeight = (34f * textScale * (if (centered) 1f else boostState.floatValue)).sp,
                 softWrap = false,
             )
         }
