@@ -130,6 +130,12 @@ internal fun WordReferenceLineView(
             val segments = androidx.compose.runtime.remember(line) { com.example.quranoffline.data.ayahSegments(line) }
             val layoutHolder = androidx.compose.runtime.remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
             val fitState = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            // v25.13: full-line fit. fitState = horizontal stretch (0.92..1.12); fontFit shrinks the font when even 0.92 overflows;
+            // spacePx widens the spaces between words when the line is still short. Never changes the text or the line breaks.
+            val fontFit = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            val spacePx = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            val nSpaces = androidx.compose.runtime.remember(line) { line.text.count { it == ' ' } }
+            val densityNow = androidx.compose.ui.platform.LocalDensity.current
             val tapCb = androidx.compose.runtime.rememberUpdatedState(Triple(onPlainTap, onTapAyah, onOpenAyahActions))
             val anySelected = selectedIndices.isNotEmpty()
             val selNow = androidx.compose.runtime.rememberUpdatedState(anySelected)
@@ -164,7 +170,7 @@ internal fun WordReferenceLineView(
             val playKey = state.readerCurrentKey
             val playing = androidx.compose.runtime.remember(segments, playKey) { if (playKey == null) emptyList() else segments.filter { it.first == playKey } }
             Text(
-                text = androidx.compose.runtime.remember(line, state.evaluation, state.hidden, revealJudged, state.selectedAyahIndices, state.listening, state.currentAyahIndex, state.readerWordIndex, ayahsByKey, ayahIndexByKey, wordOffsets, selectedKeys, playing) {
+                text = withSpaceSpacing(androidx.compose.runtime.remember(line, state.evaluation, state.hidden, revealJudged, state.selectedAyahIndices, state.listening, state.currentAyahIndex, state.readerWordIndex, ayahsByKey, ayahIndexByKey, wordOffsets, selectedKeys, playing) {
                     val base = annotatedWordReferenceLine(line, state, ayahsByKey, ayahIndexByKey, wordOffsets, textColor, revealJudged)
                     if (selectedKeys.isEmpty() && playing.isEmpty()) base else buildAnnotatedString {
                         append(base)
@@ -173,14 +179,20 @@ internal fun WordReferenceLineView(
                         // v25.10: same look as tasmee: words already recited in the playing ayah get the tasmee 'matched' colour, following the reciter's audio
                         if (state.readerWordIndex >= 0 && playKey != null) playingWordSpans(line, ayahsByKey[playKey], playKey, state.readerWordIndex).forEach { (st, en) -> addStyle(SpanStyle(background = Color(0xFF5CB889).copy(alpha = 0.34f)), st, en) }
                     }
-                },
+                }, with(densityNow) { spacePx.floatValue.toSp() }),
                 onTextLayout = { r ->
                     layoutHolder[0] = r
                     if (!centered && r.lineCount == 1 && r.size.width > 0) {
                         val ink = r.getLineRight(0) - r.getLineLeft(0)
-                        if (ink > 0f) {
-                            val f = (r.size.width / ink).coerceIn(0.9f, 1.3f)
-                            if (kotlin.math.abs(f - fitState.floatValue) > 0.004f) fitState.floatValue = f
+                        val natural = (ink - spacePx.floatValue * nSpaces) / fontFit.floatValue // ink at font scale 1, no extra spacing
+                        if (natural > 0f) {
+                            val total = r.size.width / natural
+                            val sx = total.coerceIn(0.92f, 1.12f)
+                            val fs = if (total < 0.92f) total / 0.92f else 1f
+                            val extra = if (total > 1.12f && nSpaces > 0 && total <= 1.8f) (r.size.width / 1.12f - natural) / nSpaces else 0f
+                            if (kotlin.math.abs(sx - fitState.floatValue) > 0.004f) fitState.floatValue = sx
+                            if (kotlin.math.abs(fs - fontFit.floatValue) > 0.004f) fontFit.floatValue = fs
+                            if (kotlin.math.abs(extra - spacePx.floatValue) > 0.5f) spacePx.floatValue = extra
                         }
                     }
                 },
@@ -188,7 +200,7 @@ internal fun WordReferenceLineView(
                     scaleX = if (centered) 1f else fitState.floatValue; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
                 },
                 fontFamily = WordReferenceFontFamily,
-                fontSize = fontSize,
+                fontSize = if (centered) fontSize else fontSize * fontFit.floatValue,
                 color = if (state.hidden && !revealJudged) Color.Transparent else textColor,
                 textAlign = if (centered) TextAlign.Center else TextAlign.Right,
                 lineHeight = (34f * textScale).sp,
@@ -321,4 +333,13 @@ private fun playingWordSpans(line: WordReferenceLine, ayah: QuranAyah?, key: Str
         from = en
     }
     return out
+}
+
+/** v25.13: widen the spaces between words by [extra] so a short line fills the width. */
+private fun withSpaceSpacing(base: androidx.compose.ui.text.AnnotatedString, extra: androidx.compose.ui.unit.TextUnit): androidx.compose.ui.text.AnnotatedString {
+    if (extra.value <= 0f) return base
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(base)
+        base.text.forEachIndexed { i, c -> if (c == ' ') addStyle(SpanStyle(letterSpacing = extra), i, i + 1) }
+    }
 }
