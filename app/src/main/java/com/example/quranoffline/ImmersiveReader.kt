@@ -68,7 +68,9 @@ internal fun ImmersiveReader(
         controller?.hide(WindowInsetsCompat.Type.systemBars())
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
-    val toggle = { if (pendingClear == null && infoAyah == null) barsVisible = !barsVisible }
+    val toggle = { barsVisible = !barsVisible }
+    // v25.12: while an action runs (play, tasmee, info) a tap anywhere toggles the bars, and no new selection can start.
+    val actionBusy = pendingClear != null || infoAyah != null || state.readerPlaying || state.listening
     val scroll = rememberScrollState()
     val ayahY = remember { HashMap<String, Int>() }
     // The shown page follows tasmee; start each new page at its top, then bring the ayah being recited into view.
@@ -127,19 +129,19 @@ internal fun ImmersiveReader(
                     onOpenReaderActions = {},
                     onOpenAyahActions = { _, _ -> },
                     textScale = scale,
-                    onTapAyah = { s0, a0 -> if (state.selectedAyahIndices.isEmpty() || circleClosedFor != state.selectedAyahIndices) viewModel.tapAyahSelection(s0, a0) },
-                    onLongPressAyah = { surah, ayah ->
+                    onTapAyah = { s0, a0 -> if (actionBusy) toggle() else if (state.selectedAyahIndices.isEmpty() || circleClosedFor != state.selectedAyahIndices) viewModel.tapAyahSelection(s0, a0) },
+                    onLongPressAyah = { surah, ayah -> if (!actionBusy) {
                         viewModel.beginAyahSelection(surah, ayah)
                         circleClosedFor = null; pendingClear = null; pendingSeen = false
                         radialCenter = androidx.compose.ui.geometry.Offset(lastTouch[0], lastTouch[1])
-                    },
+                    } },
                     onPlainTap = toggle,
                     onClearSelection = viewModel::clearAyahSelection,
                     fullBleed = true,
                     minHeightDp = (view.height / LocalDensity.current.density).toInt().coerceAtLeast(LocalConfiguration.current.screenHeightDp),
                 )
                 }
-            } else if (tasmeeView) {
+            } else if (LEGACY_PER_AYAH_TASMEE_VIEW && tasmeeView) { // v25.12 (user 30267678): the old per-ayah tasmee interface is gone; the reading interface is the only one
                 val offsets = remember(state.ayahs) {
                     IntArray(state.ayahs.size).also { arr -> var o = 0; state.ayahs.forEachIndexed { k, a -> arr[k] = o; o += a.words.size } }
                 }
@@ -214,12 +216,12 @@ internal fun ImmersiveReader(
                 onOpenReaderActions = {},
                 onOpenAyahActions = { _, _ -> },
                 textScale = scale,
-                onTapAyah = { s0, a0 -> if (state.selectedAyahIndices.isEmpty() || circleClosedFor != state.selectedAyahIndices) viewModel.tapAyahSelection(s0, a0) },
-                onLongPressAyah = { surah, ayah ->
+                onTapAyah = { s0, a0 -> if (actionBusy) toggle() else if (state.selectedAyahIndices.isEmpty() || circleClosedFor != state.selectedAyahIndices) viewModel.tapAyahSelection(s0, a0) },
+                onLongPressAyah = { surah, ayah -> if (!actionBusy) {
                     viewModel.beginAyahSelection(surah, ayah)
                     circleClosedFor = null; pendingClear = null; pendingSeen = false
                         radialCenter = androidx.compose.ui.geometry.Offset(lastTouch[0], lastTouch[1])
-                },
+                } },
                 onPlainTap = toggle,
                 onClearSelection = viewModel::clearAyahSelection,
                 fullBleed = true,
@@ -287,7 +289,7 @@ internal fun ImmersiveReader(
                 onPlayAyah = viewModel::playAyah, onPlayScope = viewModel::playReaderScopeFromHere, onCustom = viewModel::playCustomRange,
             )
         }
-        if (barsVisible && pendingClear == null && infoAyah == null) { // v25.8: bars stay hidden for the whole action
+        if (barsVisible) {
             Surface(
                 color = LocalAppearance.current.primary.copy(alpha = 0.95f), contentColor = Color.White,
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding(),
@@ -348,3 +350,6 @@ internal fun ImmersiveReader(
         }
     }
 }
+
+/** v25.12: the old per-ayah tasmee view (AyahBlock list). Kept behind this switch only so the change is reversible. */
+private const val LEGACY_PER_AYAH_TASMEE_VIEW = false

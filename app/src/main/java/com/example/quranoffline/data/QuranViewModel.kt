@@ -627,13 +627,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             state.value = state.value.copy(notice = "انتظر اكتمال تحميل النص والتوقيتات أولاً.")
             return
         }
-        val items = ayahIndicesInMushafOrder(selected).mapNotNull { index ->
-            val target = state.value.allAyahs.getOrNull(index) ?: return@mapNotNull null
-            val timings = timingRepository.forAyah(target.surah, target.ayah)
-            val first = timings.firstOrNull() ?: return@mapNotNull null
-            val last = timings.lastOrNull() ?: first
-            queueItemForAyah(target, first, last)
-        }.let { base -> if (repeat > 1) List(repeat.coerceAtMost(5)) { base }.flatten() else base }
+        val items = queueItemsWithBasmalas(ayahIndicesInMushafOrder(selected)).let { base -> if (repeat > 1) List(repeat.coerceAtMost(5)) { base }.flatten() else base }
         if (items.isEmpty()) {
             state.value = state.value.copy(notice = if (state.value.mode == AssetMode.DOWNLOAD) "نزّل صوت الآيات المحددة أولاً، أو اختر وضع البث المباشر." else "لا توجد مقاطع صوتية صالحة للآيات المحددة.")
             return
@@ -666,13 +660,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             ReaderScope.PAGES -> state.value.allAyahs.indices.filter { it >= startIndex && metadata.ayah(state.value.allAyahs[it].surah, state.value.allAyahs[it].ayah)?.page == metadata.ayah(surah, ayah)?.page }
             ReaderScope.QURAN -> state.value.allAyahs.indices.filter { it >= startIndex }
         }
-        val items = selected.mapNotNull { index ->
-            val target = state.value.allAyahs[index]
-            val timings = timingRepository.forAyah(target.surah, target.ayah)
-            val first = timings.firstOrNull() ?: return@mapNotNull null
-            val last = timings.lastOrNull() ?: first
-            queueItemForAyah(target, first, last)
-        }
+        val items = queueItemsWithBasmalas(selected)
         if (items.isEmpty()) {
             state.value = state.value.copy(notice = if (state.value.mode == AssetMode.DOWNLOAD) "نزّل صوت الموضع أولاً، أو اختر وضع البث المباشر." else "لا توجد مقاطع صوتية صالحة لهذا الموضع.")
             return
@@ -684,6 +672,34 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             onItemStarted = { key -> if (generation == readerGeneration) { state.value = state.value.copy(readerCurrentKey = key, readerWordIndex = -1); trackReaderWords(generation, key); recordReadFromKey(key) } },
             onFinished = { if (generation == readerGeneration) state.value = state.value.copy(readerPlaying = false, readerCurrentKey = null, notice = "اكتملت قراءة ${readerScopeLabel(scope)}.") },
         )
+    }
+
+    /** v25.12 (user 30267678): when the queue crosses into the next surah, the reciter's basmala is read first (never before Al-Fatiha or At-Tawbah). */
+    private fun queueItemsWithBasmalas(indices: List<Int>): List<ReferenceAudioPlayer.QueueItem> {
+        val out = ArrayList<ReferenceAudioPlayer.QueueItem>()
+        var prevSurah = -1
+        indices.forEach { index ->
+            val target = state.value.allAyahs.getOrNull(index) ?: return@forEach
+            val timings = timingRepository.forAyah(target.surah, target.ayah)
+            val first = timings.firstOrNull() ?: return@forEach
+            val last = timings.lastOrNull() ?: first
+            val item = queueItemForAyah(target, first, last) ?: return@forEach
+            if (target.ayah == 1 && prevSurah != -1 && prevSurah != target.surah && QuranPresentation.openingBasmalaForSurah(target.surah) != null) {
+                basmalaQueueItem(target.surah)?.let { out += it }
+            }
+            out += item
+            prevSurah = target.surah
+        }
+        return out
+    }
+
+    private fun basmalaQueueItem(surah: Int): ReferenceAudioPlayer.QueueItem? {
+        val last = timingRepository.forAyah(1, 1).lastOrNull() ?: return null
+        val key = "opening-basmala:$surah"
+        if (BuildConfig.OFFLINE_DISTRIBUTION) return ReferenceAudioPlayer.QueueItem(source = "", assetPath = assetManager.bundledAudioAssetPath(1, 1), startMs = 0, endMs = last.endMs, key = key)
+        val local = assetManager.cachedAudioFile(1, 1)
+        if (state.value.mode == AssetMode.DOWNLOAD && local == null) return null
+        return ReferenceAudioPlayer.QueueItem(source = local?.absolutePath ?: assetManager.audioUrl(1, 1), startMs = 0, endMs = last.endMs, key = key)
     }
 
     private fun queueItemForAyah(target: QuranAyah, first: TimingSegment, last: TimingSegment): ReferenceAudioPlayer.QueueItem? {

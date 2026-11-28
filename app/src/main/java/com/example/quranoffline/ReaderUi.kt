@@ -117,7 +117,7 @@ internal fun RadialAyahMenu(
         @Composable fun bubble(x: Float, y: Float, icon: ImageVector, desc: String, color: Color, onClick: () -> Unit) {
             val half = with(density) { (btn / 2).roundToPx() }
             Box(
-                Modifier.offset { IntOffset(x.roundToInt() - half, y.roundToInt() - half) }.size(btn).background(color, CircleShape)
+                Modifier.absoluteOffset { IntOffset(x.roundToInt() - half, y.roundToInt() - half) }.size(btn).background(color, CircleShape)
                     .clickable(onClickLabel = desc) { onClick() },
                 contentAlignment = Alignment.Center,
             ) { Icon(icon, desc, tint = Color.White) }
@@ -161,14 +161,14 @@ internal fun ActionsCircle(
             val x = cx + rPx * cos(ang).toFloat()
             val y = cy + rPx * sin(ang).toFloat()
             Box(
-                Modifier.offset { IntOffset(x.roundToInt() - half, y.roundToInt() - half) }.size(btn).background(orange, CircleShape)
+                Modifier.absoluteOffset { IntOffset(x.roundToInt() - half, y.roundToInt() - half) }.size(btn).background(orange, CircleShape)
                     .clickable(onClickLabel = desc) { act() },
                 contentAlignment = Alignment.Center,
             ) { Icon(icon, desc, tint = Color.White, modifier = Modifier.size(iconSize)) }
         }
         val centerNow = androidx.compose.runtime.rememberUpdatedState(Offset(cx, cy))
         Box(
-            Modifier.offset { IntOffset(cx.roundToInt() - half, cy.roundToInt() - half) }.size(btn).background(Color(0xFFD94A1E), CircleShape)
+            Modifier.absoluteOffset { IntOffset(cx.roundToInt() - half, cy.roundToInt() - half) }.size(btn).background(Color(0xFFD94A1E), CircleShape)
                 .clickable(onClickLabel = "إغلاق الدائرة وإلغاء التحديد") { onCloseAll() },
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Default.Close, "إغلاق", tint = Color.White, modifier = Modifier.size(iconSize)) }
