@@ -124,3 +124,4 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Fit table invalidated (fit6, key v6), rebuilt silently once. Untested on a phone.
 - v25.42-C: frame on pages 1-2; landscape page uses portrait reading width centered (no scroll at scale 1.0); unit suite passes; untested on phone.
 - v25.43-C: landscape uses full screen width, lines justified across it, no sideways scroll in landscape; untested on phone.
+- v25.44-C: bottom-bar mic range sheet (tasmee range) hides only the range's ayahs, rest of page stays visible; unit suite passes; untested on phone.

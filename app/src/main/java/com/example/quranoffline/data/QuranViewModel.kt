@@ -30,6 +30,8 @@ data class QuranUiState(
     val pageLayout: QuranLayout? = null,
     val wordReferenceLayout: WordReferenceLayout? = null,
     val hidden: Boolean = false,
+    /** v25.43: tasmee started from the range sheet: (first, last) ayah indexes. While listening in the reading screen only these ayahs are hidden. last = Int.MAX_VALUE: to the end. */
+    val tasmeeRange: Pair<Int, Int>? = null,
     val listening: Boolean = false,
     val assetsReady: Boolean = false,
     val loadingAssets: Boolean = true,
@@ -1560,6 +1562,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             readerPlaying = false,
             readerCurrentKey = null,
             hidden = hiddenAfterStop(state.value.hidden, revealText),
+            tasmeeRange = null,
         )
     }
 
@@ -2020,6 +2023,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         }
         startMemorizationFrom(surah, ayah)
         tasmeeEndIndex = last
+        state.value = state.value.copy(tasmeeRange = start to (if (last < 0) Int.MAX_VALUE else last))
         announceTasmeeEnd(last)
     }
 
@@ -2033,6 +2037,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         val f = all[span.first]
         startMemorizationFrom(f.surah, f.ayah)
         tasmeeEndIndex = span.second
+        state.value = state.value.copy(tasmeeRange = span.first to span.second)
         announceTasmeeEnd(span.second)
     }
 
@@ -2053,6 +2058,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         val f = state.value.allAyahs[lo]
         startMemorizationFrom(f.surah, f.ayah)
         tasmeeEndIndex = hi
+        state.value = state.value.copy(tasmeeRange = lo to hi)
         announceTasmeeEnd(hi)
     }
 

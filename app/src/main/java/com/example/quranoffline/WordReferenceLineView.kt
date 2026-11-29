@@ -275,8 +275,13 @@ private fun annotatedWordReferenceLine(
     if (state.hidden && !revealJudged) return AnnotatedString(shownText)
     val evaluation = state.evaluation
     // v25.3: while tasmee runs on a selection, only the selected ayahs are hidden (judged words reveal); the rest of the page stays visible.
+    val rangeNow = state.tasmeeRange
     val selKeys: Set<String>? = if (revealJudged && (state.listening || evaluation != null) && state.selectedAyahIndices.isNotEmpty())
-        state.selectedAyahIndices.mapNotNull { state.allAyahs.getOrNull(it)?.selectionKey() }.toSet() else null
+        state.selectedAyahIndices.mapNotNull { state.allAyahs.getOrNull(it)?.selectionKey() }.toSet()
+    else if (revealJudged && (state.listening || evaluation != null) && rangeNow != null)
+        // v25.43: tasmee from the range sheet hides only the ayahs of its range; the rest of the page stays visible.
+        line.ayahKeys.filter { k -> ayahIndexByKey[k]?.let { it >= rangeNow.first && it <= rangeNow.second } == true }.toSet()
+    else null
     val hiddenMode = state.hidden && selKeys == null
     if (!hiddenMode && selKeys == null) {
         if (evaluation == null) return AnnotatedString(shownText)
