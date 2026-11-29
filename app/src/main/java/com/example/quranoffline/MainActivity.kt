@@ -2401,6 +2401,9 @@ internal fun MuqattaatOpeningCard(
     onAfterOpening: (Int, Int, Int) -> Unit,
 ) {
     val surah = state.selectedSurah
+    // v25.24 (user 33803850): show the tip only when the shown page really contains disjoined letters (not Al-Fatiha or other pages).
+    val pageHasMuqattaat = state.ayahs.any { ay -> ay.words.any { com.example.quranoffline.data.Muqattaat.pronunciationFor(it) != null } }
+    if (!pageHasMuqattaat) return
     val after = remember(state.allAyahs, surah) {
         var result: Triple<Int, Int, Int>? = null
         var firstIsOpening = false

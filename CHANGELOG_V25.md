@@ -16,3 +16,8 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Nothing here was run on a phone. UI items (circle position, bars, tint marks) are verified by code reading and, where noted, unit tests only.
 - First-ever launch has no saved width, so the line-fit precompute starts after the first measured line.
 - Queue basmala insertion and bar behaviour have no automated UI test.
+
+## v25.24
+- Muqattaat tip card now shows only when the shown page really contains disjoined letters (not Al-Fatiha or other pages). UI change, untested on a phone.
+- Bars: no code change. Return automatically on action end/stop (v25.23); tap during an action toggles by current state (visible -> hides, hidden -> shows), user decisions 31602851 and 33807607.
+- Ayah numbers: existing test AyahMarkerDigitsTest asserts all 6236 ayah markers exist in the bundled layout with correct digits. Not checked on a phone.
