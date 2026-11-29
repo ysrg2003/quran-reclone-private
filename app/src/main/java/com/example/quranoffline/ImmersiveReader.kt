@@ -76,7 +76,11 @@ internal fun ImmersiveReader(
     val actionBusy = infoAyah != null || state.readerPlaying || state.listening || state.correctionPlaying || state.openingBasmalaActive
     // v25.23 (user 31582294): the bars come back automatically when the action ends or is stopped.
     var wasBusy by remember { mutableStateOf(false) }
-    LaunchedEffect(actionBusy) { if (wasBusy && !actionBusy) barsVisible = true; wasBusy = actionBusy }
+    // v25.25: any action start hides the bars; they return once the action has stayed finished for RESTORE_DELAY_MS (a brief busy->idle flicker no longer shows them).
+    LaunchedEffect(actionBusy) {
+        if (actionBusy) { barsVisible = BarsPolicy.onActionStarted(barsVisible); wasBusy = true }
+        else if (wasBusy) { kotlinx.coroutines.delay(BarsPolicy.RESTORE_DELAY_MS); barsVisible = true; wasBusy = false }
+    }
     val scroll = rememberScrollState()
     val ayahY = remember { HashMap<String, Int>() }
     // The shown page follows tasmee; start each new page at its top, then bring the ayah being recited into view.
@@ -141,7 +145,7 @@ internal fun ImmersiveReader(
                         circleClosedFor = null; pendingClear = null; pendingSeen = false
                         radialCenter = androidx.compose.ui.geometry.Offset(lastTouch[0], lastTouch[1])
                     } },
-                    onPlainTap = toggle,
+                    onPlainTap = { barsVisible = BarsPolicy.afterTap(barsVisible, actionBusy, state.selectedAyahIndices.isEmpty()) },
                     onClearSelection = viewModel::clearAyahSelection,
                     fullBleed = true,
                     minHeightDp = (view.height / LocalDensity.current.density).toInt().coerceAtLeast(LocalConfiguration.current.screenHeightDp),
@@ -203,7 +207,7 @@ internal fun ImmersiveReader(
                             onPlayAyah = viewModel::playAyah,
                             onPlayBasmala = viewModel::playOpeningBasmala,
                             onReadFromHere = viewModel::playFromHere,
-                            onPlainTap = toggle,
+                            onPlainTap = { barsVisible = BarsPolicy.afterTap(barsVisible, actionBusy, state.selectedAyahIndices.isEmpty()) },
                         )
                       }
                     }
@@ -228,7 +232,7 @@ internal fun ImmersiveReader(
                     circleClosedFor = null; pendingClear = null; pendingSeen = false
                         radialCenter = androidx.compose.ui.geometry.Offset(lastTouch[0], lastTouch[1])
                 } },
-                onPlainTap = toggle,
+                onPlainTap = { barsVisible = BarsPolicy.afterTap(barsVisible, actionBusy, state.selectedAyahIndices.isEmpty()) },
                 onClearSelection = viewModel::clearAyahSelection,
                 fullBleed = true,
                 minHeightDp = (view.height / LocalDensity.current.density).toInt().coerceAtLeast(LocalConfiguration.current.screenHeightDp),
@@ -294,6 +298,16 @@ internal fun ImmersiveReader(
                 state = state, surah = ls, ayah = la, onDismiss = { listenAnchor = null },
                 onPlayAyah = viewModel::playAyah, onPlayScope = viewModel::playReaderScopeFromHere, onCustom = viewModel::playCustomRange,
             )
+        }
+        // v25.25: one-time preparation (first launch, or a new screen width / font scale): every page is fitted once and cached; later launches skip this.
+        com.example.quranoffline.data.LineFitCache.prepProgress.value?.let { p ->
+            Box(Modifier.fillMaxSize().background(LocalAppearance.current.paper), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("تجهيز صفحات المصحف لشاشتك (مرة واحدة فقط)", textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth(0.6f))
+                    Text("${(p * 100).toInt()}%")
+                }
+            }
         }
         if (barsVisible) {
             Surface(

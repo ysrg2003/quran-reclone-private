@@ -22,6 +22,8 @@ object LineFitCache {
     private const val FONT_VERSION = "kfgqpc-uthmanic-v20"
     private const val ALGO = "fit1"
     private val mem = ConcurrentHashMap<String, ConcurrentHashMap<String, Fit>>()
+    /** v25.25: null when idle or finished; otherwise the one-time preparation progress 0..1 (all pages are fitted once, then reused). */
+    val prepProgress = androidx.compose.runtime.mutableStateOf<Float?>(null)
     private val complete = ConcurrentHashMap.newKeySet<String>()
     private val started = ConcurrentHashMap.newKeySet<String>()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -43,13 +45,16 @@ object LineFitCache {
 
     fun put(key: String, text: String, fit: Fit) { mem.getOrPut(key) { ConcurrentHashMap() }[lineKey(text)] = fit }
 
+    /** v25.25 (user 33822247, option b): stretch very short lines (natural width under about 55% of the row, e.g. last lines of surah ends) to the full width by widening spaces. Set false to go back to option (a): leave them short. */
+    const val FORCE_STRETCH_SHORT_LINES = true
+
     fun fitFor(natural: Float, widthPx: Float, nSpaces: Int, density: Float): Fit {
         val boost = (widthPx / density / 368f).coerceIn(0.7f, 1.9f)
         val total = widthPx / (natural * boost)
         val sx = total.coerceIn(0.92f, 1.12f)
         val fs = if (total < 0.92f) total / 0.92f else 1f
         val m = boost * fs
-        val extra = if (total > 1.12f && nSpaces > 0 && total <= 1.8f) (widthPx / 1.12f - natural * m) / nSpaces else 0f
+        val extra = if (total > 1.12f && nSpaces > 0 && (FORCE_STRETCH_SHORT_LINES || total <= 1.8f)) (widthPx / 1.12f - natural * m) / nSpaces else 0f
         return Fit(m, sx, extra, boost)
     }
 
@@ -73,7 +78,10 @@ object LineFitCache {
                 val tf = androidx.core.content.res.ResourcesCompat.getFont(app, com.example.quranoffline.R.font.kfgqpc_hafs_uthmanic_script) ?: Typeface.DEFAULT
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = 22f * textScale * density * fontScale }
                 val table = mem.getOrPut(k) { ConcurrentHashMap() }
-                layout.pages.sortedBy { kotlin.math.abs(it.page - currentPage) }.forEach { pg ->
+                prepProgress.value = 0f
+                val ordered = layout.pages.sortedBy { kotlin.math.abs(it.page - currentPage) }
+                var doneCount = 0
+                ordered.forEach { pg ->
                     if (pg.page > 2) pg.lines.forEach { line ->
                         if (line.type == "ayah") {
                             val shown = line.displayText()
@@ -81,11 +89,13 @@ object LineFitCache {
                             if (natural > 0f) table[lineKey(line.text)] = fitFor(natural, widthPx.toFloat(), line.text.count { it == ' ' }, density)
                         }
                     }
+                    doneCount++
+                    if (doneCount % 8 == 0) prepProgress.value = doneCount.toFloat() / ordered.size
                     yield()
                 }
                 saveDisk(app, k, table)
                 complete.add(k)
-            } finally { started.remove(k) }
+            } finally { prepProgress.value = null; started.remove(k) }
         }
     }
 

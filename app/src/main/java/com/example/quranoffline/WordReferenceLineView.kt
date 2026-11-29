@@ -119,7 +119,7 @@ internal fun WordReferenceLineView(
         }
         "footer" -> Text(
             text = line.text,
-            modifier = Modifier.fillMaxWidth().then(if (onPlainTap != null && state.selectedAyahIndices.isEmpty()) Modifier.clickable { onPlainTap() } else Modifier).padding(top = 8.dp),
+            modifier = Modifier.fillMaxWidth().then(if (onPlainTap != null) Modifier.clickable { onPlainTap() } else Modifier).padding(top = 8.dp),
             fontFamily = WordReferenceFontFamily,
             fontSize = 11.sp,
             color = Color(0xFF8A806D),
@@ -140,6 +140,10 @@ internal fun WordReferenceLineView(
             val spacePx = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(cachedFit?.space ?: 0f) }
             val boostState = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(cachedFit?.boost ?: 1f) }
             val nSpaces = androidx.compose.runtime.remember(line) { line.text.count { it == ' ' } }
+            // v25.25: when there is no cached fit yet (first launch / new screen size / font scale), keep the line invisible until its own
+            // measured fit is applied (one frame, with a 400 ms safety), so the first page never visibly snaps. A cached line shows at once.
+            val fitReady = androidx.compose.runtime.remember(line, textScale, densityNow.density, densityNow.fontScale) { androidx.compose.runtime.mutableStateOf(centered || cachedFit != null) }
+            androidx.compose.runtime.LaunchedEffect(line, textScale) { if (!fitReady.value) { kotlinx.coroutines.delay(400); fitReady.value = true } }
             val tapCb = androidx.compose.runtime.rememberUpdatedState(Triple(onPlainTap, onTapAyah, onOpenAyahActions))
             val anySelected = selectedIndices.isNotEmpty()
             val selNow = androidx.compose.runtime.rememberUpdatedState(anySelected)
@@ -160,7 +164,7 @@ internal fun WordReferenceLineView(
                         onTap = { o ->
                             val (plain, tapAyah, openActions) = tapCb.value
                             if (plain != null && !selNow.value) plain()
-                            else hitAyah(o.x, o.y, size.width)?.let { a -> if (selNow.value) tapAyah(a.surah, a.ayah) else openActions(a.surah, a.ayah) }
+                            else (hitAyah(o.x, o.y, size.width)?.let { a -> if (selNow.value) tapAyah(a.surah, a.ayah) else openActions(a.surah, a.ayah) } ?: plain?.invoke())
                         },
                         onLongPress = { o -> hitAyah(o.x, o.y, size.width)?.let { onLongPressAyah(it.surah, it.ayah) } },
                     )
@@ -187,6 +191,7 @@ internal fun WordReferenceLineView(
                 }, with(densityNow) { spacePx.floatValue.toSp() }),
                 onTextLayout = { r ->
                     layoutHolder[0] = r
+                    if (r.lineCount != 1 || r.size.width <= 0) fitReady.value = true
                     if (!centered && r.lineCount == 1 && r.size.width > 0) {
                         val ink = r.getLineRight(0) - r.getLineLeft(0)
                         val natural = (ink - spacePx.floatValue * nSpaces) / fontFit.floatValue // ink at font multiplier 1, no extra spacing
@@ -201,11 +206,12 @@ internal fun WordReferenceLineView(
                             if (kotlin.math.abs(fit.sx - fitState.floatValue) > 0.012f) fitState.floatValue = fit.sx
                             if (kotlin.math.abs(fit.space - spacePx.floatValue) > 2f) spacePx.floatValue = fit.space
                             if (kotlin.math.abs(fit.boost - boostState.floatValue) > 0.004f) boostState.floatValue = fit.boost
+                            fitReady.value = true
                         }
                     }
                 },
                 modifier = Modifier.fillMaxWidth().graphicsLayer {
-                    scaleX = if (centered) 1f else fitState.floatValue; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
+                    alpha = if (fitReady.value) 1f else 0f; scaleX = if (centered) 1f else fitState.floatValue; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
                 },
                 fontFamily = WordReferenceFontFamily,
                 fontSize = if (centered) fontSize else fontSize * fontFit.floatValue,

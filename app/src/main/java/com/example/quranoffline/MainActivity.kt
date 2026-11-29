@@ -1979,7 +1979,7 @@ internal fun MushafPageSurface(
                     onDragCancel = { horizontalDrag = 0f },
                 )
             }
-            .combinedClickable(onClick = { if (onPlainTap != null) { if (state.selectedAyahIndices.isEmpty()) onPlainTap() } else onOpenReaderActions() }, onLongClick = {})
+            .combinedClickable(onClick = { if (onPlainTap != null) onPlainTap() else onOpenReaderActions() }, onLongClick = {})
         ,
         shape = if (fullBleed) RoundedCornerShape(0.dp) else RoundedCornerShape(if (isOpeningPage) 24.dp else 22.dp),
         border = if (fullBleed) null else BorderStroke(1.dp, Color(0xFFD8C7A7)),

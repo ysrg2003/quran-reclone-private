@@ -21,3 +21,8 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Muqattaat tip card now shows only when the shown page really contains disjoined letters (not Al-Fatiha or other pages). UI change, untested on a phone.
 - Bars: no code change. Return automatically on action end/stop (v25.23); tap during an action toggles by current state (visible -> hides, hidden -> shows), user decisions 31602851 and 33807607.
 - Ayah numbers: existing test AyahMarkerDigitsTest asserts all 6236 ayah markers exist in the bundled layout with correct digits. Not checked on a phone.
+
+## v25.25 (all untested on a phone)
+- One-time preparation: while the line-fit cache for the current width/density/font scale is not ready, a progress screen shows ("preparing the pages for your screen, one time only") and all pages are fitted and cached on disk. Later launches reuse it. Lines are kept invisible for at most one frame (400 ms safety) until their own fit is applied, so the first page does not snap.
+- Short lines (user option b): the 8 short lines (p528 l9, p602 l15, p603 l10, p603 l15, p604 l4, l9, l14, l15) are stretched to full width by widening spaces. Switch: LineFitCache.FORCE_STRETCH_SHORT_LINES (false = old behaviour).
+- Bars bug (user 33827275): taps on title/footer/margins did nothing while a selection was held during an action; auto-hide ran only for circle-started actions; bars came back on a brief busy flicker. Now any action start hides the bars, they return after 700 ms of idle, and a tap anywhere during an action toggles by current state. Unit tests: BarsPolicyTest (toggle logic, stretch maths).
