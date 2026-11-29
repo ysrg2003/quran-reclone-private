@@ -125,3 +125,4 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - v25.42-C: frame on pages 1-2; landscape page uses portrait reading width centered (no scroll at scale 1.0); unit suite passes; untested on phone.
 - v25.43-C: landscape uses full screen width, lines justified across it, no sideways scroll in landscape; untested on phone.
 - v25.44-C: bottom-bar mic range sheet (tasmee range) hides only the range's ayahs, rest of page stays visible; unit suite passes; untested on phone.
+- v25.45-C: landscape page scale 1 (line fit/boost only, no page fit x boost), bottom-bar mic sheet = page / whole surah / Quran from page start / custom for the current page, stop clears selection and stops action; unit suite passes; untested on phone.

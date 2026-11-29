@@ -2033,7 +2033,7 @@ internal fun MushafPageSurface(
                     // v25.43 (user 36481866/36484056): in landscape the page uses the FULL screen width (lines justified across it) and is never sideways-scrolled.
                     // A saved text scale above 1.0 made the landscape page wider than the screen (fit already fills the wide screen, then x scale): half the page, scroll flipped pages.
                     val isLandscapeNow = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
-                    val effectiveScale = fit * (if (isLandscapeNow) 1f else textScale)
+                    val effectiveScale = if (isLandscapeNow) 1f else fit * textScale
                     val sideways = textScale > 1.02f && !isLandscapeNow
                     // v25.35: enlarged page width is FIXED up front (widest line at the drawn scale), not IntrinsicSize.Max. Intrinsic width depended on each line's own fit, which depended on its width: lines re-fitted on every layout (shaking).
                     val sidewaysWidthPx = if (sideways && fitAndWidest.second > 0) (fitAndWidest.second * effectiveScale).toInt().coerceAtLeast(1) else 0

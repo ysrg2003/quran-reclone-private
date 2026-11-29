@@ -250,6 +250,8 @@ internal fun TasmeeRangeSheet(
     onCustom: (Int, Int, Int, Int) -> Unit,
     /** v24.4: when set, adds page-range and juz-range entry rows (byJuz, from, to). */
     onNumberRange: ((Boolean, Int, Int) -> Unit)? = null,
+    /** v25.45 (user 36742709): bottom-bar mic. Only: this page, whole surah, Quran from the start of this page, custom. [surah]/[ayah] = first ayah of the page the user is on. */
+    pageMode: Boolean = false,
 ) {
     var numberRange by remember { mutableStateOf<Boolean?>(null) }
     val md = state.metadata?.ayah(surah, ayah)
@@ -259,16 +261,24 @@ internal fun TasmeeRangeSheet(
     var custom by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-            Text("تسميع من سورة $suraName آية $ayah إلى؟", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = Color(0xFF66736C))
+            if (pageMode) {
+                Text("تسميع الصفحة ${md?.page ?: state.currentPage}", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = Color(0xFF66736C))
+            } else Text("تسميع من سورة $suraName آية $ayah إلى؟", Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = Color(0xFF66736C))
             @Composable fun row(label: String, onClick: () -> Unit) {
                 Text(label, Modifier.fillMaxWidth().clickable { onDismiss(); onClick() }.padding(horizontal = 24.dp, vertical = 14.dp), fontSize = 17.sp)
             }
+            if (pageMode) {
+                row("تسميع الصفحة ${md?.page ?: state.currentPage}") { onScope(ReaderScope.PAGES) }
+                row("تسميع سورة $suraName كاملة") { onScope(ReaderScope.SURAH) }
+                row("تسميع القرآن كاملاً من بداية الصفحة ${md?.page ?: state.currentPage}") { onScope(ReaderScope.QURAN) }
+            } else {
             row("آية $ayah فقط") { onScope(ReaderScope.AYAH) }
             row("نهاية الصفحة ${md?.page ?: state.currentPage}") { onScope(ReaderScope.PAGES) }
             row("نهاية سورة $suraName") { onScope(ReaderScope.SURAH) }
             row("نهاية الجزء ${md?.juz ?: 1}") { onScope(ReaderScope.JUZ) }
             row("نهاية الربع $quarterInHizb الحزب $hizb") { onScope(ReaderScope.HIZB) }
             row("المصحف كاملاً (بلا حد)") { onScope(ReaderScope.QURAN) }
+            }
             HorizontalDivider()
             if (onNumberRange != null) {
                 Text("نطاق صفحات (من صفحة إلى صفحة)", Modifier.fillMaxWidth().clickable { numberRange = false }.padding(horizontal = 24.dp, vertical = 14.dp), fontSize = 17.sp)

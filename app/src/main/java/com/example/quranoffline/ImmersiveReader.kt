@@ -276,7 +276,7 @@ internal fun ImmersiveReader(
                         }
                     },
                     Triple(Icons.Default.Bookmark, "حفظ علامة") { viewModel.saveBookmark(rs, ra) },
-                    Triple(Icons.Default.Mic, "تسميع المحدد فقط") { if (state.listening) viewModel.stopListening(revealText = true) else { viewModel.prepareTasmeeForSelection(rs, ra); onStartListening() } },
+                    Triple(Icons.Default.Mic, "تسميع المحدد فقط") { if (state.listening) { viewModel.stopListening(revealText = true); if (state.readerPlaying) viewModel.stopReader(); viewModel.clearAyahSelection(); pendingClear = null; pendingSeen = false } else { viewModel.prepareTasmeeForSelection(rs, ra); onStartListening() } },
                     Triple(Icons.Default.Info, "معلومات الآية") { infoAyah = rs to ra },
                 ).map { (ic, d, a) -> Triple(ic, d) {
                     circleClosedFor = state.selectedAyahIndices
@@ -294,7 +294,7 @@ internal fun ImmersiveReader(
         tasmeeRange?.let { (ts, ta) ->
             TasmeeRangeSheet(
                 state = state, surah = ts, ayah = ta, onDismiss = { tasmeeRange = null },
-                onScope = { sc -> viewModel.prepareTasmeeRange(sc, ts, ta); onStartListening() },
+                onScope = { sc -> viewModel.prepareTasmeeRange(sc, ts, if (sc == com.example.quranoffline.data.ReaderScope.SURAH) 1 else ta); onStartListening() }, pageMode = true,
                 onCustom = { s1, a1, s2, a2 -> viewModel.prepareTasmeeCustom(s1, a1, s2, a2); onStartListening() },
             )
         }
@@ -352,10 +352,10 @@ internal fun ImmersiveReader(
                             Icon(if (state.readerPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (state.readerPlaying) "إيقاف القراءة" else "تشغيل القراءة", tint = Color.White)
                         }
                         IconButton(onClick = {
-                            if (state.listening) viewModel.stopListening(revealText = true)
+                            if (state.listening) { viewModel.stopListening(revealText = true); if (state.readerPlaying) viewModel.stopReader(); viewModel.clearAyahSelection(); circleClosedFor = null; pendingClear = null; pendingSeen = false }
                             else if (state.selectedAyahIndices.isNotEmpty()) {
                                 state.allAyahs.getOrNull(state.selectedAyahIndices.first())?.let { viewModel.prepareTasmeeForSelection(it.surah, it.ayah); onStartListening() }
-                            } else tasmeeRange = viewModel.tasmeeAnchor()
+                            } else tasmeeRange = state.ayahs.firstOrNull()?.let { it.surah to it.ayah } ?: viewModel.tasmeeAnchor()
                         }) {
                             Icon(if (state.listening) Icons.Default.Stop else Icons.Default.Mic, if (state.listening) "إيقاف التسميع" else "بدء التسميع", tint = Color.White)
                         }
