@@ -140,7 +140,8 @@ internal fun WordReferenceLineView(
             val fontFit = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
             val spacePx = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(0f) }
             val boostState = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
-            val shortLine = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableStateOf(false) }
+            val shortRule = androidx.compose.runtime.remember(line) { com.example.quranoffline.data.LineFitCache.isCenteredLine(line) }
+            val shortLine = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableStateOf(shortRule) }
             val seededOk = androidx.compose.runtime.remember(line, textScale) { booleanArrayOf(false) }
             val fitMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
             val nSpaces = androidx.compose.runtime.remember(line) { line.text.count { it == ' ' } }
@@ -185,12 +186,12 @@ internal fun WordReferenceLineView(
                                 r.getLineRight(0) - r.getLineLeft(0)
                             }.getOrDefault(0f)
                         }
-                        val fc = if (f != null) com.example.quranoffline.data.LineFitCache.contain(key, f, wPx, nSpaces) { m ->
+                        val fc = if (shortRule) com.example.quranoffline.data.LineFitCache.shortFit(wPx, densityNow.density) else if (f != null) com.example.quranoffline.data.LineFitCache.contain(key, f, wPx, nSpaces) { m ->
                             val r2 = fitMeasurer.measure(AnnotatedString(line.displayText()), androidx.compose.ui.text.TextStyle(fontFamily = WordReferenceFontFamily, fontSize = fontSize * m), softWrap = false, maxLines = 1)
                             r2.getLineRight(0) - r2.getLineLeft(0)
                         } else null
                         android.util.Log.i("LineFit", "page=${state.currentPage} table=${if (hit) "hit" else "miss(computed before draw)"} ok=${f != null}")
-                        if (fc != null) { fitState.floatValue = fc.sx; fontFit.floatValue = fc.m; spacePx.floatValue = fc.space; boostState.floatValue = fc.boost; shortLine.value = com.example.quranoffline.data.LineFitCache.isShort(fc); seededOk[0] = true }
+                        if (fc != null) { fitState.floatValue = fc.sx; fontFit.floatValue = fc.m; spacePx.floatValue = fc.space; boostState.floatValue = fc.boost; shortLine.value = shortRule; seededOk[0] = true }
                     }
                     0
                 }
@@ -223,8 +224,8 @@ internal fun WordReferenceLineView(
                         val natural = (ink - spacePx.floatValue * nSpaces) / fontFit.floatValue // ink at font multiplier 1, no extra spacing
                         if (natural > 0f) {
                             if (!seededOk[0]) { // fallback only when measuring before draw was impossible
-                                val fit = com.example.quranoffline.data.LineFitCache.fitFor(natural, r.size.width.toFloat(), nSpaces, densityNow.density)
-                                fontFit.floatValue = fit.m; fitState.floatValue = fit.sx; spacePx.floatValue = fit.space; boostState.floatValue = fit.boost; shortLine.value = com.example.quranoffline.data.LineFitCache.isShort(fit)
+                                val fit = if (shortRule) com.example.quranoffline.data.LineFitCache.shortFit(r.size.width, densityNow.density) else com.example.quranoffline.data.LineFitCache.fitFor(natural, r.size.width.toFloat(), nSpaces, densityNow.density)
+                                fontFit.floatValue = fit.m; fitState.floatValue = fit.sx; spacePx.floatValue = fit.space; boostState.floatValue = fit.boost; shortLine.value = shortRule
                             }
                         }
                     }

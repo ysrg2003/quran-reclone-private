@@ -117,3 +117,8 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 
 ## v25.40-C
 - Same code as v25.40, built as an independent app C: package com.example.quranoffline.apiaudioreclone.c, label "Quran Memorization Online C", NEW signing key (not in the repo). Fresh app data: nothing from B or the old apps carries over. Untested on a phone.
+
+## v25.41 (app C)
+- Every line is justified to the frame as in v25.39 (stretch, spacing, fit), with the containment check kept.
+- Centered, natural size, no stretch: ONLY an explicit list of six lines from the user's mushaf photos, keyed by ayah (LineFitCache.CENTERED_LINE_AYAHS): Quraysh 106:4 (page 602 line 5), Al-Kawthar 108:3 (602:15), An-Nasr 110:3 (603:10), Al-Falaq 113:5 (604:9), An-Nas 114:5 (604:14) and 114:6 (604:15). Replaces the "<5 words at the end of a surah" heuristic.
+- Fit table invalidated (fit6, key v6), rebuilt silently once. Untested on a phone.

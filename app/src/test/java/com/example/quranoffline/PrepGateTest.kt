@@ -22,9 +22,7 @@ class PrepGateTest {
     }
     @Test fun formulaFullLineAndShort() {
         val f = LineFitCache.fitFor(1000f, 1056f, 6, 2.75f); assertEquals(0f, f.space, 1e-6f)
-        assertEquals(1.12f, LineFitCache.fitFor(850f, 1056f, 6, 2.75f).sx, 1e-6f)
-        assertTrue(LineFitCache.isShort(LineFitCache.fitFor(700f, 1056f, 6, 2.75f))) // short line: no stretch, centred
-        assertTrue(!LineFitCache.isShort(LineFitCache.fitFor(850f, 1056f, 6, 2.75f)))
+        assertEquals(1.12f, LineFitCache.fitFor(700f, 1056f, 6, 2.75f).sx, 1e-6f) // v25.39 rule restored: every line is justified
         assertEquals(0f, LineFitCache.fitFor(400f, 1056f, 6, 2.75f).space, 1e-6f)
     }
 }

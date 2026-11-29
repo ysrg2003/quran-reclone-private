@@ -35,3 +35,15 @@ class LineContainmentTest {
         assertTrue(src.readText().contains("LineFitCache.contain(key, f, wPx, nSpaces)"))
     }
 }
+
+class CenteredLinesTest {
+    private fun line(keys: List<String>, marks: Int) =
+        com.example.quranoffline.data.WordReferenceLine(1, "ayah", "aaa bbb XX", keys, (0 until marks).map { com.example.quranoffline.data.WordReferenceAyahNumber(8, 10, "x", 1) }, emptyMap())
+    @Test fun onlyTheListedSingleAyahEndLinesAreCentered() {
+        assertEquals(6, LineFitCache.CENTERED_LINE_AYAHS.size)
+        listOf("106:4", "108:3", "110:3", "113:5", "114:5", "114:6").forEach { assertTrue(it, LineFitCache.isCenteredLine(line(listOf(it), 1))) }
+        assertTrue(!LineFitCache.isCenteredLine(line(listOf("106:3"), 1)))
+        assertTrue(!LineFitCache.isCenteredLine(line(listOf("114:4", "114:5"), 1)))
+        assertTrue(!LineFitCache.isCenteredLine(line(listOf("108:3"), 0)))
+    }
+}
