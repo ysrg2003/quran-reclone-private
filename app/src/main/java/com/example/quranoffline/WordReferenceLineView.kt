@@ -149,7 +149,7 @@ internal fun WordReferenceLineView(
                 val key = if (off != null) com.example.quranoffline.data.ayahKeyAtOffset(segments, off) else null
                 return key?.let { ayahsByKey[it] ?: pageAyahsByKey[it] } ?: primaryNow.value
             }
-            Box(
+            androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxWidth()
                 .background(background)
                 .pointerInput(line) {
@@ -164,6 +164,26 @@ internal fun WordReferenceLineView(
                 }
                 .padding(vertical = 2.dp),
         ) {
+            // v25.28: seed the SAME v25.14 fit values before the first frame (memoised per width/scale/text; measured synchronously once), so a page never draws unfitted and then snaps.
+            if (!centered) {
+                val tm = androidx.compose.ui.text.rememberTextMeasurer()
+                val wPx = constraints.maxWidth
+                androidx.compose.runtime.remember(line, textScale, wPx, densityNow.density, densityNow.fontScale) {
+                    if (wPx > 0 && wPx < 100000) {
+                        val mk = "$wPx|${densityNow.density}|${densityNow.fontScale}|$textScale|${line.text}"
+                        var v = FitMemo.map[mk]
+                        if (v == null) {
+                            val nat = runCatching {
+                                val r = tm.measure(AnnotatedString(line.text), androidx.compose.ui.text.TextStyle(fontFamily = WordReferenceFontFamily, fontSize = fontSize), softWrap = false, maxLines = 1)
+                                r.getLineRight(0) - r.getLineLeft(0)
+                            }.getOrDefault(0f)
+                            if (nat > 0f) { v = FitMemo.compute(nat, wPx.toFloat(), nSpaces, densityNow.density); FitMemo.map[mk] = v }
+                        }
+                        if (v != null) { fitState.floatValue = v[0]; fontFit.floatValue = v[1]; spacePx.floatValue = v[2]; boostState.floatValue = v[3] }
+                    }
+                    0
+                }
+            }
             // Justify: measure the natural ink width once per line/size and stretch it to the full row width (clamped).
             val selectedKeys = androidx.compose.runtime.remember(selectedIndices, segments, ayahIndexByKey) {
                 segments.filter { ayahIndexByKey[it.first]?.let(selectedIndices::contains) == true }
@@ -341,4 +361,19 @@ internal fun paintSelectionAroundMarks(b: AnnotatedString.Builder, base: Annotat
     var cur = st
     marked.forEach { (a, e) -> if (e > cur && a < en) { if (a > cur) b.addStyle(SpanStyle(background = tint), cur, a); cur = maxOf(cur, e) } }
     if (cur < en) b.addStyle(SpanStyle(background = tint), cur, en)
+}
+
+/** v25.28: the exact v25.14 fit formula, memoised in memory so a revisited page starts from its final values. */
+internal object FitMemo {
+    val map = java.util.concurrent.ConcurrentHashMap<String, FloatArray>()
+    /** returns [sx, fontMultiplier, extraSpacePx, boost] */
+    fun compute(natural: Float, wPx: Float, nSpaces: Int, density: Float): FloatArray {
+        val boost = (wPx / density / 368f).coerceIn(0.7f, 1.9f)
+        val total = wPx / (natural * boost)
+        val sx = total.coerceIn(0.92f, 1.12f)
+        val fs = if (total < 0.92f) total / 0.92f else 1f
+        val m = boost * fs
+        val extra = if (total > 1.12f && nSpaces > 0 && total <= 1.8f) (wPx / 1.12f - natural * m) / nSpaces else 0f
+        return floatArrayOf(sx, m, extra, boost)
+    }
 }

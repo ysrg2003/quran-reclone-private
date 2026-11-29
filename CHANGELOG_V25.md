@@ -38,3 +38,9 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Removed: LineFitCache (cache, prep/progress screen, short-line centering flag, stretch flag), prep overlay in ImmersiveReader, warmFromSaved in QuranViewModel, PrepGateTest and the fit tests.
 - Kept (not layout): exact word masks (lineWordSpans), selection tint around marks, stop-reveal, bars policy, tap handling, circle placement, audio fixes.
 - Untested on a phone.
+
+## v25.28 (user 34131536, 34135760): no per-page snap, same v25.14 layout
+- Root cause of "loads every page": in v25.14 each line view started with unfitted values (font 1, stretch 1, no spacing) and only got its fit after the first layout pass, so every page open (and every return to a page) drew unfitted then snapped.
+- Fix: the exact v25.14 formula (FitMemo.compute) now runs before the first frame (text measured synchronously once per line, result memoised in memory per width/density/font scale/text scale). No prep screen, no alpha gate, no centering, no stretch flag, no disk cache. onTextLayout still applies the same v25.14 values.
+- Audit vs apk-v25.14: no asset/data/layout JSON changed; no leftover LineFitCache, prep, centering, stretch, alpha-gate code anywhere in app/src.
+- Untested on a phone.
