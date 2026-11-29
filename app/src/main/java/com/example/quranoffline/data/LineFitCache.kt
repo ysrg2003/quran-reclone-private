@@ -105,15 +105,36 @@ object LineFitCache {
     internal fun tableSize() = table.size
     internal fun isPassDisabled() = passDisabled
 
-    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit4-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
+    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit5-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
 
     /** Full key: everything the fit depends on (line width, density, font scale, the scale the line is drawn at, the text). */
     fun fitKey(widthPx: Int, density: Float, fontScale: Float, drawScale: Float, text: String) =
-        "$widthPx|${(density * 100).toInt()}|${(fontScale * 100).toInt()}|${Math.round(drawScale * 10000)}|${text.length}:${text.hashCode()}"
+        "v5|$widthPx|${(density * 100).toInt()}|${(fontScale * 100).toInt()}|${Math.round(drawScale * 10000)}|${text.length}:${text.hashCode()}"
 
     /** Memory lookup (filled by the one-time pass, by the saved file, or by [initialFit] memoising). */
     fun peek(key: String): Fit? = table[key]
     fun remember(key: String, fit: Fit) { table[key] = fit }
+
+    private val verifiedKeys: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    /** Final ink width of a fit (what is drawn), given the ink of the plain line at the fit's font size. */
+    fun inkWidth(inkAtFontSize: Float, f: Fit, nSpaces: Int): Float = (inkAtFontSize + f.space * nSpaces) * f.sx
+
+    /**
+     * v25.40: containment. The fit is extrapolated from one measurement; here the line is measured again at its FINAL font size and, if the drawn ink would exceed the row (minus 2 px),
+     * only the horizontal stretch is reduced so it fits. Runs before the first frame (never after). A fit is verified once per key.
+     */
+    fun contain(key: String, f: Fit, widthPx: Int, nSpaces: Int, inkAt: (Float) -> Float): Fit {
+        if (!verifiedKeys.add(key)) return table[key] ?: f
+        val ink0 = try { inkAt(f.m) } catch (t: Throwable) { 0f }
+        val limit = widthPx - 2f
+        if (ink0 <= 0f || limit <= 0f) return f
+        val total = inkWidth(ink0, f, nSpaces)
+        if (total <= limit) return f
+        val g = f.copy(sx = f.sx * limit / total)
+        table[key] = g
+        return g
+    }
 
     /**
      * The fit a line gets BEFORE its first frame: the table value if there is one, otherwise computed right now from [natural]
@@ -134,13 +155,18 @@ object LineFitCache {
 
     /** Memory only. Null until the pass has finished (or for a line the pass did not cover). */
     
+    /** v25.40: SHORT line: natural width below 1/SHORT_TOTAL (80%) of the row. Natural size and spacing, no stretch; the view centres it. */
+    const val SHORT_TOTAL = 1.25f
+    fun isShort(f: Fit): Boolean = f.sx == 1f && f.space == 0f && f.m == f.boost
+
     fun fitFor(natural: Float, widthPx: Float, nSpaces: Int, density: Float): Fit {
         val boost = (widthPx / density / 368f).coerceIn(0.7f, 1.9f)
         val total = widthPx / (natural * boost)
+        if (total > SHORT_TOTAL) return Fit(boost, 1f, 0f, boost)
         val sx = total.coerceIn(0.92f, 1.12f)
         val fs = if (total < 0.92f) total / 0.92f else 1f
         val m = boost * fs
-        val extra = if (total > 1.12f && nSpaces > 0 && total <= 1.8f) (widthPx / 1.12f - natural * m) / nSpaces else 0f
+        val extra = if (total > 1.12f && nSpaces > 0) (widthPx / 1.12f - natural * m) / nSpaces else 0f
         return Fit(m, sx, extra, boost)
     }
 
@@ -173,7 +199,7 @@ object LineFitCache {
             scope.launch {
                 try {
                     val fresh = runPass(app, layout, widthPx, density, fontScale, textScale)
-                    table.putAll(fresh)
+                    table.putAll(fresh); verifiedKeys.clear()
                     if (table.size > MAX_ENTRIES) { table.clear(); table.putAll(fresh) }
                     tableCfg = cfg; tableWidth = widthPx
                     saveTo(dir, cfg, widthPx, fresh)

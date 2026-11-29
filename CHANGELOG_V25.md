@@ -109,3 +109,8 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 
 ## v25.39
 - = v25.36 code plus ONLY the page frame (double thin border, gold 1.5dp outside and green 1dp inside, pages 3+). The 12dp margin change, centering of all lines and the short-line cap of v25.37 are reverted. Lines are measured inside the frame, fit logic unchanged. Untested on a phone.
+
+## v25.40 (on v25.39)
+- Containment: each line is measured again at its FINAL font size before its first frame; if its drawn ink would exceed the inner width of the frame (minus 2 px) only its horizontal stretch is reduced. Applies to table values too (the pass clears the verified set). New test LineContainmentTest.
+- Short lines only (natural width under 80% of the row, SHORT_TOTAL 1.25): natural size and spacing, no stretch, centered. All other lines exactly as v25.39 (right-aligned, fit as before; extra spacing now applies up to the short threshold instead of 1.8).
+- Fit table invalidated (cfg fit5, key prefix v5), rebuilt silently once. Untested on a phone.
