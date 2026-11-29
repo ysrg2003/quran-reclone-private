@@ -1,0 +1,1 @@
+Files: APPROVED_V02.md (what this version is, settings and properties), EVENTS.md (version history since v01), BUILD_WITH_NEW_KEY.md (build with your own key and id), RECOVERY.md (rebuild steps), VERSION_INDEX.md, REGRESSION_V12.md. No keystore or password is stored here.
