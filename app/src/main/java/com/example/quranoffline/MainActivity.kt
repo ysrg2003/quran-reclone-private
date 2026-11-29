@@ -19,6 +19,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -1985,13 +1987,17 @@ internal fun MushafPageSurface(
         border = if (fullBleed) null else BorderStroke(1.dp, Color(0xFFD8C7A7)),
         colors = CardDefaults.cardColors(containerColor = LocalAppearance.current.paper),
     ) {
+        // v25.42: in landscape the page block keeps the portrait reading width (the shorter screen side) and is centred; the frame wraps that block.
+        // Fit, frame and containment all use the width inside it, exactly as in portrait. In portrait nothing changes.
+        val pageCfg = androidx.compose.ui.platform.LocalConfiguration.current
+        val readColumnDp = if (pageCfg.screenWidthDp > pageCfg.screenHeightDp) pageCfg.screenHeightDp.coerceAtLeast(300) else Int.MAX_VALUE
         Column(
             Modifier
                 .fillMaxWidth()
-                .then(if (isOpeningPage && !fullBleed) Modifier.border(1.dp, Color(0xFFE4D4B8), RoundedCornerShape(18.dp)).padding(6.dp) else Modifier)
+                .then(if (readColumnDp != Int.MAX_VALUE) Modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = readColumnDp.dp).fillMaxWidth() else Modifier)
                 .then(if (fullBleed) Modifier.padding(horizontal = (READER_EDGE_MARGIN_DP - 2).dp, vertical = READER_EDGE_MARGIN_DP.dp) else Modifier.padding(18.dp))
-                // v25.39: page frame (double thin border: gold outside, green inside), inside the existing padding. Lines are measured inside it, so fit logic is unchanged. Pages 1-2 keep their own border.
-                .then(if (!isOpeningPage) Modifier.border(1.5.dp, Color(0xFFC9A55C), RoundedCornerShape(6.dp)).padding(3.dp).border(1.dp, LocalAppearance.current.primary.copy(alpha = 0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 4.dp) else Modifier),
+                // v25.39: page frame (double thin border: gold outside, green inside), inside the existing padding. Lines are measured inside it, so fit logic is unchanged. v25.42: also on pages 1-2 (their old border is removed so the frame is not doubled).
+                .then(run { Modifier.border(1.5.dp, Color(0xFFC9A55C), RoundedCornerShape(6.dp)).padding(3.dp).border(1.dp, LocalAppearance.current.primary.copy(alpha = 0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 4.dp) }),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (!fullBleed) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
