@@ -1531,7 +1531,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         finishCorrectionPlayback()
     }
 
-    fun stopListening() {
+    /** v25.26 (user 33939524): the Reading tab's stop button passes revealText=true so a stop never leaves ayahs/numbers hidden. */
+    fun stopListening(revealText: Boolean = false) {
         tasmeeEndIndex = -1
         persistCheckpoint(state.value.currentAyahIndex, state.value.currentWordInAyah)
         recognitionGeneration++
@@ -1558,6 +1559,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             correctionPhase = CorrectionPhase.LISTENING,
             readerPlaying = false,
             readerCurrentKey = null,
+            hidden = hiddenAfterStop(state.value.hidden, revealText),
         )
     }
 
@@ -2066,3 +2068,5 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         if (state.value.selectedAyahIndices.isNotEmpty()) playSelectedAyahs() else playAyah(surah, ayah)
     }
 }
+
+internal fun hiddenAfterStop(hidden: Boolean, revealText: Boolean): Boolean = if (revealText) false else hidden

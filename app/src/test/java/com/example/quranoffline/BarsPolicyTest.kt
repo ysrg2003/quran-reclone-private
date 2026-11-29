@@ -23,7 +23,7 @@ class BarsPolicyTest {
         val w = 1000f; val natural = 0.5f * w; val spaces = 4
         val f = LineFitCache.fitFor(natural, w, spaces, 2.75f)
         val ink = (natural * f.m + f.space * spaces) * f.sx
-        assertTrue("fill=" + ink / w, ink / w in 0.98f..1.02f)
+        if (LineFitCache.FORCE_STRETCH_SHORT_LINES) assertTrue("fill=" + ink / w, ink / w in 0.98f..1.02f) else assertEquals(0f, f.space, 0.001f)
     }
     @Test fun normalLineUnchangedByStretchFlag() {
         val w = 1000f; val natural = 0.97f * w

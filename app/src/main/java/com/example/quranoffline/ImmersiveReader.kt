@@ -83,6 +83,12 @@ internal fun ImmersiveReader(
     }
     val scroll = rememberScrollState()
     val ayahY = remember { HashMap<String, Int>() }
+    // v25.26: when listening stops, return the page to its top so the surah header is not left clipped under the top bar (user 33950678).
+    var wasListeningForScroll by remember { mutableStateOf(false) }
+    LaunchedEffect(state.listening) {
+        if (!state.listening && wasListeningForScroll) scroll.animateScrollTo(0)
+        wasListeningForScroll = state.listening
+    }
     // The shown page follows tasmee; start each new page at its top, then bring the ayah being recited into view.
     LaunchedEffect(state.currentPage) { scroll.scrollTo(0) }
     LaunchedEffect(state.currentAyahIndex, state.currentPage, state.listening) {
@@ -270,7 +276,7 @@ internal fun ImmersiveReader(
                         }
                     },
                     Triple(Icons.Default.Bookmark, "حفظ علامة") { viewModel.saveBookmark(rs, ra) },
-                    Triple(Icons.Default.Mic, "تسميع المحدد فقط") { if (state.listening) viewModel.stopListening() else { viewModel.prepareTasmeeForSelection(rs, ra); onStartListening() } },
+                    Triple(Icons.Default.Mic, "تسميع المحدد فقط") { if (state.listening) viewModel.stopListening(revealText = true) else { viewModel.prepareTasmeeForSelection(rs, ra); onStartListening() } },
                     Triple(Icons.Default.Info, "معلومات الآية") { infoAyah = rs to ra },
                 ).map { (ic, d, a) -> Triple(ic, d) {
                     circleClosedFor = state.selectedAyahIndices
@@ -356,7 +362,7 @@ internal fun ImmersiveReader(
                             Icon(if (state.readerPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (state.readerPlaying) "إيقاف القراءة" else "تشغيل القراءة", tint = Color.White)
                         }
                         IconButton(onClick = {
-                            if (state.listening) viewModel.stopListening()
+                            if (state.listening) viewModel.stopListening(revealText = true)
                             else if (state.selectedAyahIndices.isNotEmpty()) {
                                 state.allAyahs.getOrNull(state.selectedAyahIndices.first())?.let { viewModel.prepareTasmeeForSelection(it.surah, it.ayah); onStartListening() }
                             } else tasmeeRange = viewModel.tasmeeAnchor()

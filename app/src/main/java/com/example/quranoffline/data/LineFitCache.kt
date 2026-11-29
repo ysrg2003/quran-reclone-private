@@ -33,6 +33,16 @@ object LineFitCache {
     fun key(widthPx: Int, density: Float, fontScale: Float, textScale: Float) =
         "$ALGO-$FONT_VERSION-w$widthPx-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
 
+    /** v25.26: config part of the key (everything except the width). */
+    fun cfgKey(density: Float, fontScale: Float, textScale: Float) =
+        "$ALGO-$FONT_VERSION-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
+
+    /** v25.26: true when a full pass is needed. A pass already done for the same config and a width within 2% (min 6 px) is reused: a few px of jitter between pages never re-runs it. */
+    fun needsPrep(readyCfg: String?, readyW: Int, cfg: String, widthPx: Int, fileExists: Boolean): Boolean {
+        if (readyCfg != cfg || readyW <= 0 || !fileExists) return true
+        return kotlin.math.abs(widthPx - readyW) > maxOf(6, readyW / 50)
+    }
+
     fun lineKey(text: String) = "${text.length}:${text.hashCode()}"
 
     fun lookup(context: Context, density: Float, fontScale: Float, textScale: Float, text: String): Fit? {
@@ -45,8 +55,14 @@ object LineFitCache {
 
     fun put(key: String, text: String, fit: Fit) { mem.getOrPut(key) { ConcurrentHashMap() }[lineKey(text)] = fit }
 
-    /** v25.25 (user 33822247, option b): stretch very short lines (natural width under about 55% of the row, e.g. last lines of surah ends) to the full width by widening spaces. Set false to go back to option (a): leave them short. */
-    const val FORCE_STRETCH_SHORT_LINES = true
+    /** v25.25 (user 33822247 chose b, then 33928380 reverted to a: now false): stretch very short lines (natural width under about 55% of the row, e.g. last lines of surah ends) to the full width by widening spaces. Set false to go back to option (a): leave them short. */
+    /** v25.26 (user 33931977): lines that cannot fill the row (the 8 short ones) are centered instead of right-aligned. false = old look. */
+    const val CENTER_SHORT_LINES = true
+
+    /** A short line is one the fit could not fill: full stretch limit reached and no extra space added. */
+    fun isShortFit(sx: Float, space: Float) = CENTER_SHORT_LINES && sx >= 1.119f && space == 0f
+
+    const val FORCE_STRETCH_SHORT_LINES = false
 
     fun fitFor(natural: Float, widthPx: Float, nSpaces: Int, density: Float): Fit {
         val boost = (widthPx / density / 368f).coerceIn(0.7f, 1.9f)
@@ -68,17 +84,23 @@ object LineFitCache {
     fun ensure(context: Context, layout: WordReferenceLayout?, currentPage: Int, widthPx: Int, density: Float, fontScale: Float, textScale: Float) {
         if (layout == null || widthPx <= 0) return
         val app = context.applicationContext
-        if (lastWidthPx != widthPx) { lastWidthPx = widthPx; app.getSharedPreferences("line_fit", Context.MODE_PRIVATE).edit().putInt("lastWidthPx", widthPx).apply() }
+        val prefs = app.getSharedPreferences("line_fit", Context.MODE_PRIVATE)
+        val cfg = cfgKey(density, fontScale, textScale)
+        val readyW = prefs.getInt("readyW", 0)
+        val readyFile = File(dir(app), "${key(readyW, density, fontScale, textScale)}.txt")
+        if (!needsPrep(prefs.getString("readyCfg", null), readyW, cfg, widthPx, readyFile.isFile)) { lastWidthPx = readyW; return }
+        android.util.Log.i("LineFit", "full pass needed: width=$widthPx readyW=$readyW cfg=$cfg readyCfg=${prefs.getString("readyCfg", null)}")
+        if (lastWidthPx != widthPx) { lastWidthPx = widthPx; prefs.edit().putInt("lastWidthPx", widthPx).apply() }
         val k = key(widthPx, density, fontScale, textScale)
         if (k in complete) return
-        if (loadDisk(app, k) != null) return
+        if (loadDisk(app, k) != null) { prefs.edit().putString("readyCfg", cfg).putInt("readyW", widthPx).apply(); return }
         if (!started.add(k)) return
         scope.launch {
             try {
                 val tf = androidx.core.content.res.ResourcesCompat.getFont(app, com.example.quranoffline.R.font.kfgqpc_hafs_uthmanic_script) ?: Typeface.DEFAULT
                 val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = tf; textSize = 22f * textScale * density * fontScale }
                 val table = mem.getOrPut(k) { ConcurrentHashMap() }
-                prepProgress.value = 0f
+                if (readyW == 0) prepProgress.value = 0f // progress screen only on the very first launch; later config changes refit silently
                 val ordered = layout.pages.sortedBy { kotlin.math.abs(it.page - currentPage) }
                 var doneCount = 0
                 ordered.forEach { pg ->
@@ -90,11 +112,12 @@ object LineFitCache {
                         }
                     }
                     doneCount++
-                    if (doneCount % 8 == 0) prepProgress.value = doneCount.toFloat() / ordered.size
+                    if (readyW == 0 && doneCount % 8 == 0) prepProgress.value = doneCount.toFloat() / ordered.size
                     yield()
                 }
                 saveDisk(app, k, table)
                 complete.add(k)
+                prefs.edit().putString("readyCfg", cfg).putInt("readyW", widthPx).putInt("lastWidthPx", widthPx).apply()
             } finally { prepProgress.value = null; started.remove(k) }
         }
     }

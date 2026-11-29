@@ -144,6 +144,7 @@ internal fun WordReferenceLineView(
             // measured fit is applied (one frame, with a 400 ms safety), so the first page never visibly snaps. A cached line shows at once.
             val fitReady = androidx.compose.runtime.remember(line, textScale, densityNow.density, densityNow.fontScale) { androidx.compose.runtime.mutableStateOf(centered || cachedFit != null) }
             androidx.compose.runtime.LaunchedEffect(line, textScale) { if (!fitReady.value) { kotlinx.coroutines.delay(400); fitReady.value = true } }
+            val isShortNow = { !centered && com.example.quranoffline.data.LineFitCache.isShortFit(fitState.floatValue, spacePx.floatValue) }
             val tapCb = androidx.compose.runtime.rememberUpdatedState(Triple(onPlainTap, onTapAyah, onOpenAyahActions))
             val anySelected = selectedIndices.isNotEmpty()
             val selNow = androidx.compose.runtime.rememberUpdatedState(anySelected)
@@ -151,7 +152,7 @@ internal fun WordReferenceLineView(
             fun hitAyah(x: Float, y: Float, width: Int): QuranAyah? {
                 val r = layoutHolder[0]
                 val f = fitState.floatValue
-                val tx = width - (width - x) / f // undo the right-anchored horizontal stretch
+                val tx = if (isShortNow()) width / 2f + (x - width / 2f) / f else width - (width - x) / f // undo the horizontal stretch (right-anchored; centered for short lines)
                 val off = r?.getOffsetForPosition(androidx.compose.ui.geometry.Offset(tx, y.coerceAtLeast(0f)))
                 val key = if (off != null) com.example.quranoffline.data.ayahKeyAtOffset(segments, off) else null
                 return key?.let { ayahsByKey[it] ?: pageAyahsByKey[it] } ?: primaryNow.value
@@ -211,12 +212,12 @@ internal fun WordReferenceLineView(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().graphicsLayer {
-                    alpha = if (fitReady.value) 1f else 0f; scaleX = if (centered) 1f else fitState.floatValue; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
+                    alpha = if (fitReady.value) 1f else 0f; scaleX = if (centered) 1f else fitState.floatValue; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (isShortNow()) 0.5f else 1f, 0.5f)
                 },
                 fontFamily = WordReferenceFontFamily,
                 fontSize = if (centered) fontSize else fontSize * fontFit.floatValue,
                 color = if (state.hidden && !revealJudged) Color.Transparent else textColor,
-                textAlign = if (centered) TextAlign.Center else TextAlign.Right,
+                textAlign = if (centered || isShortNow()) TextAlign.Center else TextAlign.Right,
                 lineHeight = (34f * textScale * (if (centered) 1f else boostState.floatValue)).sp,
                 softWrap = false,
             )
@@ -261,30 +262,25 @@ private fun annotatedWordReferenceLine(
     val visible = mutableListOf<Pair<Int, Int>>()
     val blank = mutableListOf<Pair<Int, Int>>()   // selection tasmee: only these ranges are hidden, the rest of the page stays visible
     val judgedAll = HashMap<String, Boolean>()
-    var lineCursor = 0
-    line.ayahKeys.forEach { key ->
+    val spans = com.example.quranoffline.data.lineWordSpans(line, ayahsByKey)
+    (line.ayahKeys + spans.keys).distinct().forEach { key ->
         val ayah = ayahsByKey[key] ?: return@forEach
         val ayahIndex = ayahIndexByKey[key] ?: return@forEach
         val inSel = selKeys == null || key in selKeys
-        val range = line.wordRanges[key]
-        var searchFrom = if (range != null) lineCursor else 0
         var allJudged = true
-        ayah.words.forEachIndexed { localIndex, word ->
+        ayah.words.forEachIndexed { localIndex, _ ->
+            val st = evaluation?.words?.getOrNull(wordOffsets.getOrNull(ayahIndex)?.plus(localIndex) ?: -1)?.status
+            if (!(st != null && st != WordStatus.UNCERTAIN)) allJudged = false
+        }
+        (spans[key] ?: emptyList()).forEach { (localIndex, start, end) ->
+            val word = ayah.words.getOrNull(localIndex) ?: return@forEach
             val wordEval = evaluation?.words?.getOrNull(wordOffsets.getOrNull(ayahIndex)?.plus(localIndex) ?: -1)
             val status = wordEval?.status
-            val judged = status != null && status != WordStatus.UNCERTAIN
-            if (!judged) allJudged = false
-            if (range != null && (localIndex < range.first || localIndex >= range.second)) return@forEachIndexed
-            val start = line.text.indexOf(word.text, searchFrom)
-            if (start < 0) return@forEachIndexed
-            val end = start + word.text.length
             val color = statusHighlightColor(status)
             if (color != null && inSel) ranges += Triple(start, end, color)
             val show = if (selKeys != null) false else (!hiddenMode || com.example.quranoffline.data.WordDisplayRules.pageWordVisible(true, status, wordEval?.observed != null))
             if (show) visible += start to end
             if (selKeys != null && inSel && !com.example.quranoffline.data.WordDisplayRules.pageWordVisible(true, status, wordEval?.observed != null)) blank += start to end
-            searchFrom = end
-            if (range != null) lineCursor = end
         }
         // The ayah is finished when all its words are judged, or the recitation has moved on past it.
         val passed = (state.listening || evaluation != null) && state.currentAyahIndex > ayahIndex
@@ -333,20 +329,8 @@ val LocalRevealJudgedWhenHidden = androidx.compose.runtime.compositionLocalOf { 
 
 /** v25.10: character spans of words 0..[wordIndex] of [ayah] that sit on this mushaf line (tasmee-style "already recited" words). */
 private fun playingWordSpans(line: WordReferenceLine, ayah: QuranAyah?, key: String, wordIndex: Int): List<Pair<Int, Int>> {
-    if (ayah == null || key !in line.ayahKeys) return emptyList()
-    val range = line.wordRanges[key]
-    val out = ArrayList<Pair<Int, Int>>()
-    var from = 0
-    ayah.words.forEachIndexed { i, w ->
-        if (i > wordIndex) return@forEachIndexed
-        if (range != null && i < range.first) return@forEachIndexed
-        val st = line.text.indexOf(w.text, from)
-        if (st < 0) return@forEachIndexed
-        val en = st + w.text.length
-        if (range == null || i < range.second) out += st to en
-        from = en
-    }
-    return out
+    if (ayah == null) return emptyList()
+    return com.example.quranoffline.data.lineWordSpans(line, mapOf(key to ayah))[key].orEmpty().filter { it.first <= wordIndex }.map { it.second to it.third }
 }
 
 /** v25.13: widen the spaces between words by [extra] so a short line fills the width. */
