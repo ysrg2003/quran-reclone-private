@@ -197,6 +197,7 @@ internal fun WordReferenceLineView(
                             com.example.quranoffline.data.LineFitCache.put(ck, line.text, fit)
                             com.example.quranoffline.data.LineFitCache.ensure(ctxFit, state.wordReferenceLayout, state.currentPage, wPx, densityNow.density, densityNow.fontScale, textScale)
                             // The cached values are kept unless the real layout is clearly different (no visible re-adjust).
+                            if (kotlin.math.abs(fit.m - fontFit.floatValue) > 0.012f || kotlin.math.abs(fit.sx - fitState.floatValue) > 0.012f || kotlin.math.abs(fit.space - spacePx.floatValue) > 2f) android.util.Log.w("LineFit", "visible correction: w=${wPx} cached=${cachedFit != null} m=${fontFit.floatValue}->${fit.m} sx=${fitState.floatValue}->${fit.sx} sp=${spacePx.floatValue}->${fit.space}")
                             if (kotlin.math.abs(fit.m - fontFit.floatValue) > 0.012f) fontFit.floatValue = fit.m
                             if (kotlin.math.abs(fit.sx - fitState.floatValue) > 0.012f) fitState.floatValue = fit.sx
                             if (kotlin.math.abs(fit.space - spacePx.floatValue) > 2f) spacePx.floatValue = fit.space

@@ -50,3 +50,10 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Removed: FitMemo (v25.28). v25.15 itself has no warm-up call, no prep overlay.
 - Kept: masks, selection tint, stop reveal, audio, bars, muqattaat, circle fixes.
 - Untested on a phone.
+
+## v25.30 (user 34365837): v25.15 fit + one-time prep gate, cache key fixed
+- Fit block unchanged from v25.15 (plus one Log.w "LineFit visible correction" line when a cached fit has to be corrected on screen).
+- Likely causes of page-by-page loading in v25.29 (from code reading, not seen on a device): (1) the cache key had the exact line width, so a few px of jitter between lines started new key/pass and missed the lookup; (2) v25.25-era disk files used the same key (fit1) with stretched short-line values. Fixes: tolerance of 2% (min 6 px) from v25.26 needsPrep, only one pass at a time, ALGO fit1 -> fit2.
+- First-launch-only progress screen (persisted flag gate2Done), reader covered until all pages are cached; warm start from saved width.
+- No stretch, no centering (CENTER_SHORT_LINES=false), no alpha gate.
+- Untested on a phone.
