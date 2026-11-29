@@ -7,23 +7,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PrepGateTest {
-    /** Simulates opening many pages whose measured width jitters by a few px: the full pass (and its progress gate) may run once. */
-    @Test fun gateRunsOnceAcrossManyPages() {
+    @Test fun jitterNeverReruns() {
         val cfg = LineFitCache.cfgKey(2.75f, 1.0f, 1.0f)
-        var readyCfg: String? = null; var readyW = 0; var gates = 0
-        val widths = listOf(1056, 1056, 1054, 1058, 1055, 1056, 1060, 1052, 1056, 1057)
-        for (page in 1..60) {
-            val w = widths[page % widths.size]
-            if (LineFitCache.needsPrep(readyCfg, readyW, cfg, w, fileExists = readyW > 0)) { gates++; readyCfg = cfg; readyW = w }
-        }
-        assertEquals(1, gates)
+        var rc: String? = null; var rw = 0; var passes = 0
+        for (w in listOf(1056, 1054, 1058, 1060, 1052, 1056)) if (LineFitCache.needsPass(rc, rw, cfg, w)) { passes++; rc = cfg; rw = w }
+        assertEquals(1, passes)
     }
-    @Test fun rerunsOnlyWhenConfigReallyChanges() {
+    @Test fun realChangeReruns() {
         val cfg = LineFitCache.cfgKey(2.75f, 1.0f, 1.0f)
-        assertFalse(LineFitCache.needsPrep(cfg, 1056, cfg, 1060, true))
-        assertTrue(LineFitCache.needsPrep(cfg, 1056, cfg, 1300, true))
-        assertTrue(LineFitCache.needsPrep(cfg, 1056, LineFitCache.cfgKey(2.75f, 1.3f, 1.0f), 1056, true))
-        assertTrue(LineFitCache.needsPrep(cfg, 1056, cfg, 1056, false))
-        assertTrue(LineFitCache.needsPrep(null, 0, cfg, 1056, false))
+        assertFalse(LineFitCache.needsPass(cfg, 1056, cfg, 1060))
+        assertTrue(LineFitCache.needsPass(cfg, 1056, cfg, 1300))
+        assertTrue(LineFitCache.needsPass(cfg, 1056, LineFitCache.cfgKey(2.75f, 1.3f, 1.0f), 1056))
+        assertTrue(LineFitCache.needsPass(null, 0, cfg, 1056))
+    }
+    @Test fun formulaFullLineAndShort() {
+        val f = LineFitCache.fitFor(1000f, 1056f, 6, 2.75f); assertEquals(0f, f.space, 1e-6f)
+        assertEquals(1.12f, LineFitCache.fitFor(700f, 1056f, 6, 2.75f).sx, 1e-6f)
+        assertEquals(0f, LineFitCache.fitFor(400f, 1056f, 6, 2.75f).space, 1e-6f)
     }
 }

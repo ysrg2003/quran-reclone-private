@@ -57,3 +57,8 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - First-launch-only progress screen (persisted flag gate2Done), reader covered until all pages are cached; warm start from saved width.
 - No stretch, no centering (CENTER_SHORT_LINES=false), no alpha gate.
 - Untested on a phone.
+
+## v25.31 (user 34522796, 34530625): fit computed once ever, one saved table read once, no per-page work
+- Real reasons v25.30 still loaded per page (from code reading, not seen on a device): (1) every line's onTextLayout recomputed its own fit from its measured layout and overwrote the table (put), and applied it when it differed by >1.2% from the cached value. The "natural" width was derived by dividing the laid-out ink by the font multiplier, which is not exactly linear, so lines were visibly corrected page by page even with a cache; (2) the table was built with Android Paint.measureText, a different measurer from Compose's, so cached and live values differed; (3) cache key with exact width (jitter) and stale v25.25 files with the same key.
+- Fix: LineFitCache rewritten: one pass measures all ayah lines with Compose's own TextMeasurer (same font/size/text as the view), same v25.15 formula, saves ONE file (linefit3.txt); later launches read it once into memory. Lines are invisible until the table is ready; a line with a table value is never recomputed or corrected. Width tolerance 2% (min 6 px); one pass at a time. Prep screen only while the pass runs (first run, or real config change). No stretch, no centering.
+- Untested on a phone.
