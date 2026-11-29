@@ -10,7 +10,7 @@
 
     <application
         android:allowBackup="true"
-        android:label="Quran Memorization Online"
+        android:label="${appLabel}"
         android:supportsRtl="true"
         android:theme="@style/Theme.QuranOffline">
         <activity

@@ -83,3 +83,9 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Hardening of the fit file: every read/parse/write in try/catch(Throwable), atomic temp+rename, size and entry caps, NaN/garbage/truncated/empty files are deleted and ignored; a leftover pass marker twice in a row disables the background pass for good; the pass runs under a CoroutineExceptionHandler and any failure disables it; memo map capped; no screen-width estimate pass.
 - Tests: FitFileSafetyTest (empty, truncated, garbage, NaN, bad header, marker rules, round trip), NoSubcomposeInIntrinsicTest.
 - Untested on a phone.
+
+## v25.34-B (user 35269019, 35271826): independent app build of the v25.34 code
+- Same code as v25.34. Build-time only: applicationId suffix `.apiaudioreclone.b` (env RECLONE_ID_SUFFIX), launcher label "Quran Memorization Online B" (env RECLONE_APP_LABEL, manifest placeholder), signed with a NEW key (keys/reclone-new.jks, alias reclone; never in the repo). Script: /downloads/qs/build-b.sh.
+- Default build (no env) is unchanged: old id, old label, old key.
+- FileProvider authority is ${applicationId}.exports, so it follows the new id. No API keys in the code are bound to the package or cert.
+- Untested on a phone.

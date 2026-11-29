@@ -13,6 +13,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
+        manifestPlaceholders["appLabel"] = System.getenv("RECLONE_APP_LABEL") ?: "Quran Memorization Online"
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -44,7 +45,7 @@ android {
     productFlavors {
         create("online") {
             dimension = "distribution"
-            applicationIdSuffix = ".apiaudioreclone"
+            applicationIdSuffix = System.getenv("RECLONE_ID_SUFFIX") ?: ".apiaudioreclone"
             versionNameSuffix = "-original-api-audio-reclone-private"
             buildConfigField("boolean", "OFFLINE_DISTRIBUTION", "false")
         }
