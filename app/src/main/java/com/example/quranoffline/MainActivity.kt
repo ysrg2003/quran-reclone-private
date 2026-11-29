@@ -1987,15 +1987,10 @@ internal fun MushafPageSurface(
         border = if (fullBleed) null else BorderStroke(1.dp, Color(0xFFD8C7A7)),
         colors = CardDefaults.cardColors(containerColor = LocalAppearance.current.paper),
     ) {
-        // v25.42: in landscape the page block keeps the portrait reading width (the shorter screen side) and is centred; the frame wraps that block.
-        // Fit, frame and containment all use the width inside it, exactly as in portrait. In portrait nothing changes.
-        val pageCfg = androidx.compose.ui.platform.LocalConfiguration.current
-        val readColumnDp = if (pageCfg.screenWidthDp > pageCfg.screenHeightDp) pageCfg.screenHeightDp.coerceAtLeast(300) else Int.MAX_VALUE
         Column(
             Modifier
                 .fillMaxWidth()
-                .then(if (readColumnDp != Int.MAX_VALUE) Modifier.wrapContentWidth(Alignment.CenterHorizontally).widthIn(max = readColumnDp.dp).fillMaxWidth() else Modifier)
-                .then(if (fullBleed) Modifier.padding(horizontal = (READER_EDGE_MARGIN_DP - 2).dp, vertical = READER_EDGE_MARGIN_DP.dp) else Modifier.padding(18.dp))
+                                .then(if (fullBleed) Modifier.padding(horizontal = (READER_EDGE_MARGIN_DP - 2).dp, vertical = READER_EDGE_MARGIN_DP.dp) else Modifier.padding(18.dp))
                 // v25.39: page frame (double thin border: gold outside, green inside), inside the existing padding. Lines are measured inside it, so fit logic is unchanged. v25.42: also on pages 1-2 (their old border is removed so the frame is not doubled).
                 .then(run { Modifier.border(1.5.dp, Color(0xFFC9A55C), RoundedCornerShape(6.dp)).padding(3.dp).border(1.dp, LocalAppearance.current.primary.copy(alpha = 0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 4.dp) }),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -2035,8 +2030,11 @@ internal fun MushafPageSurface(
                         (if (widest <= 0 || availablePx <= 0 || availablePx == Constraints.Infinity) 1f else (availablePx.toFloat() / widest * 0.97f).coerceIn(0.4f, 2.2f)) to widest
                     }
                     val fit = fitAndWidest.first
-                    val effectiveScale = fit * textScale
-                    val sideways = textScale > 1.02f
+                    // v25.43 (user 36481866/36484056): in landscape the page uses the FULL screen width (lines justified across it) and is never sideways-scrolled.
+                    // A saved text scale above 1.0 made the landscape page wider than the screen (fit already fills the wide screen, then x scale): half the page, scroll flipped pages.
+                    val isLandscapeNow = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+                    val effectiveScale = fit * (if (isLandscapeNow) 1f else textScale)
+                    val sideways = textScale > 1.02f && !isLandscapeNow
                     // v25.35: enlarged page width is FIXED up front (widest line at the drawn scale), not IntrinsicSize.Max. Intrinsic width depended on each line's own fit, which depended on its width: lines re-fitted on every layout (shaking).
                     val sidewaysWidthPx = if (sideways && fitAndWidest.second > 0) (fitAndWidest.second * effectiveScale).toInt().coerceAtLeast(1) else 0
                     // When the sideways scroll is already at its edge, a further drag past it changes the page.
