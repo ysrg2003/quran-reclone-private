@@ -1115,7 +1115,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 if (tasmeeEndIndex >= 0 && result.currentAyahIndex > tasmeeEndIndex && correction == null) {
                     stopListening(revealText = true) // v25.47: nothing stays hidden after the range is finished
                     // v25.46 (user 37016875): the last word of the range was recited correctly -> tasmee ends and the selection clears by itself (bottom-bar or circle mic).
-                    state.value = state.value.copy(selectedAyahIndices = emptyList(), selectionBase = -1, notice = "اكتمل تسميع الآيات المحددة.")
+                    state.value = state.value.withoutTasmeeMarks().copy(selectedAyahIndices = emptyList(), selectionBase = -1, notice = "اكتمل تسميع الآيات المحددة.") // v25.48: marks removed too
                     return
                 }
                 if (correction != null && (update.isFinal || update.segmentCompleted) && activeCorrection == null) {
@@ -1535,6 +1535,9 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** v25.26 (user 33939524): the Reading tab's stop button passes revealText=true so a stop never leaves ayahs/numbers hidden. */
+    /** Reading screen stop square / end of range: stop, reveal, and drop every tasmee mark from the page. */
+    fun clearTasmeeMarks() { state.value = state.value.withoutTasmeeMarks() }
+
     fun stopListening(revealText: Boolean = false) {
         tasmeeEndIndex = -1
         persistCheckpoint(state.value.currentAyahIndex, state.value.currentWordInAyah)
@@ -2075,5 +2078,11 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         if (state.value.selectedAyahIndices.isNotEmpty()) playSelectedAyahs() else playAyah(surah, ayah)
     }
 }
+
+/** v25.48 (user 37358631): after tasmee ends or is stopped the page shows no green/red marks, no highlight and no tasmee-mode view. */
+internal fun QuranUiState.withoutTasmeeMarks(): QuranUiState = copy(
+    evaluation = null, openingBasmalaEvaluation = null, rawTranscript = "", transcript = "",
+    currentSpokenWord = null, currentSpokenWordIndex = -1, correctionMessage = null, tasmeeRange = null,
+)
 
 internal fun hiddenAfterStop(hidden: Boolean, revealText: Boolean): Boolean = if (revealText) false else hidden

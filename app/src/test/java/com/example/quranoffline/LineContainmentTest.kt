@@ -1,6 +1,7 @@
 package com.example.quranoffline
 
 import com.example.quranoffline.data.LineFitCache
+import com.example.quranoffline.data.withoutTasmeeMarks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -71,5 +72,10 @@ class CenteredLinesTest {
     }
     @Test fun afterTasmeeEndsNothingStaysHidden() {
         assertTrue(!com.example.quranoffline.data.hiddenAfterStop(true, true))
+    }
+    @Test fun tasmeeMarksAreDroppedAfterTheEnd() {
+        val st = com.example.quranoffline.data.QuranUiState(rawTranscript = "x", transcript = "y", currentSpokenWord = "w", currentSpokenWordIndex = 4, correctionMessage = "m", tasmeeRange = 1 to 5)
+        val clean = st.withoutTasmeeMarks()
+        assertEquals(null, clean.evaluation); assertEquals("", clean.transcript); assertEquals(null, clean.currentSpokenWord); assertEquals(null, clean.tasmeeRange); assertEquals(null, clean.correctionMessage)
     }
 }

@@ -276,7 +276,7 @@ internal fun ImmersiveReader(
                         }
                     },
                     Triple(Icons.Default.Bookmark, "حفظ علامة") { viewModel.saveBookmark(rs, ra) },
-                    Triple(Icons.Default.Mic, "تسميع المحدد فقط") { if (state.listening) { viewModel.stopListening(revealText = true); if (state.readerPlaying) viewModel.stopReader(); viewModel.clearAyahSelection(); pendingClear = null; pendingSeen = false } else { viewModel.prepareTasmeeForSelection(rs, ra); onStartListening() } },
+                    Triple(Icons.Default.Mic, "تسميع المحدد فقط") { if (state.listening) { viewModel.stopListening(revealText = true); if (state.readerPlaying) viewModel.stopReader(); viewModel.clearAyahSelection(); viewModel.clearTasmeeMarks(); pendingClear = null; pendingSeen = false } else { viewModel.prepareTasmeeForSelection(rs, ra); onStartListening() } },
                     Triple(Icons.Default.Info, "معلومات الآية") { infoAyah = rs to ra },
                 ).map { (ic, d, a) -> Triple(ic, d) {
                     circleClosedFor = state.selectedAyahIndices
@@ -352,7 +352,7 @@ internal fun ImmersiveReader(
                             Icon(if (state.readerPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (state.readerPlaying) "إيقاف القراءة" else "تشغيل القراءة", tint = Color.White)
                         }
                         IconButton(onClick = {
-                            if (state.listening) { viewModel.stopListening(revealText = true); if (state.readerPlaying) viewModel.stopReader(); viewModel.clearAyahSelection(); circleClosedFor = null; pendingClear = null; pendingSeen = false }
+                            if (state.listening) { viewModel.stopListening(revealText = true); if (state.readerPlaying) viewModel.stopReader(); viewModel.clearAyahSelection(); viewModel.clearTasmeeMarks(); circleClosedFor = null; pendingClear = null; pendingSeen = false }
                             else if (state.selectedAyahIndices.isNotEmpty()) {
                                 state.allAyahs.getOrNull(state.selectedAyahIndices.first())?.let { viewModel.prepareTasmeeForSelection(it.surah, it.ayah); onStartListening() }
                             } else tasmeeRange = state.ayahs.firstOrNull()?.let { it.surah to it.ayah } ?: viewModel.tasmeeAnchor()
