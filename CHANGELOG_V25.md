@@ -106,3 +106,6 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 
 ## v25.38
 - Page frame: thin double border (gold outer 1.5dp, green inner 1dp) around the text block of pages 3+, drawn inside the 12dp margin with 3dp/5dp insets. Lines are measured inside the frame, so fit is unchanged. Pages 1-2 keep their own border. Untested on a phone.
+
+## v25.39
+- = v25.36 code plus ONLY the page frame (double thin border, gold 1.5dp outside and green 1dp inside, pages 3+). The 12dp margin change, centering of all lines and the short-line cap of v25.37 are reverted. Lines are measured inside the frame, fit logic unchanged. Untested on a phone.

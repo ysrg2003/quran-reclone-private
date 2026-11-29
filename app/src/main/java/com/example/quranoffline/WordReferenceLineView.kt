@@ -150,7 +150,7 @@ internal fun WordReferenceLineView(
             fun hitAyah(x: Float, y: Float, width: Int): QuranAyah? {
                 val r = layoutHolder[0]
                 val f = fitState.floatValue
-                val tx = width / 2f + (x - width / 2f) / f // undo the centre-anchored horizontal stretch (v25.37: all lines centred)
+                val tx = width - (width - x) / f // undo the right-anchored horizontal stretch
                 val off = r?.getOffsetForPosition(androidx.compose.ui.geometry.Offset(tx, y.coerceAtLeast(0f)))
                 val key = if (off != null) com.example.quranoffline.data.ayahKeyAtOffset(segments, off) else null
                 return key?.let { ayahsByKey[it] ?: pageAyahsByKey[it] } ?: primaryNow.value
@@ -225,12 +225,12 @@ internal fun WordReferenceLineView(
                     }
                 },
                 modifier = Modifier.fillMaxWidth().graphicsLayer {
-                    scaleX = if (centered) 1f else fitState.floatValue; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.5f)
+                    scaleX = if (centered) 1f else fitState.floatValue; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 0.5f)
                 },
                 fontFamily = WordReferenceFontFamily,
                 fontSize = if (centered) fontSize else fontSize * fontFit.floatValue,
                 color = if (state.hidden && !revealJudged) Color.Transparent else textColor,
-                textAlign = TextAlign.Center,
+                textAlign = if (centered) TextAlign.Center else TextAlign.Right,
                 lineHeight = (34f * textScale * (if (centered) 1f else boostState.floatValue)).sp,
                 softWrap = false,
             )

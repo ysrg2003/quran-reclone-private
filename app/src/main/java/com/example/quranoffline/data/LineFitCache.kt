@@ -105,11 +105,11 @@ object LineFitCache {
     internal fun tableSize() = table.size
     internal fun isPassDisabled() = passDisabled
 
-    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit5-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
+    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit4-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
 
     /** Full key: everything the fit depends on (line width, density, font scale, the scale the line is drawn at, the text). */
     fun fitKey(widthPx: Int, density: Float, fontScale: Float, drawScale: Float, text: String) =
-        "v5|$widthPx|${(density * 100).toInt()}|${(fontScale * 100).toInt()}|${Math.round(drawScale * 10000)}|${text.length}:${text.hashCode()}"
+        "$widthPx|${(density * 100).toInt()}|${(fontScale * 100).toInt()}|${Math.round(drawScale * 10000)}|${text.length}:${text.hashCode()}"
 
     /** Memory lookup (filled by the one-time pass, by the saved file, or by [initialFit] memoising). */
     fun peek(key: String): Fit? = table[key]
@@ -134,17 +134,13 @@ object LineFitCache {
 
     /** Memory only. Null until the pass has finished (or for a line the pass did not cover). */
     
-    /** v25.37: a line whose natural width is below 1/SHORT_TOTAL of the row (total above this) is SHORT: natural size and spacing, no stretch, centred by the view. */
-    const val SHORT_TOTAL = 1.25f
-
     fun fitFor(natural: Float, widthPx: Float, nSpaces: Int, density: Float): Fit {
         val boost = (widthPx / density / 368f).coerceIn(0.7f, 1.9f)
         val total = widthPx / (natural * boost)
-        if (total > SHORT_TOTAL) return Fit(boost, 1f, 0f, boost)
         val sx = total.coerceIn(0.92f, 1.12f)
         val fs = if (total < 0.92f) total / 0.92f else 1f
         val m = boost * fs
-        val extra = if (total > 1.12f && nSpaces > 0) (widthPx / 1.12f - natural * m) / nSpaces else 0f
+        val extra = if (total > 1.12f && nSpaces > 0 && total <= 1.8f) (widthPx / 1.12f - natural * m) / nSpaces else 0f
         return Fit(m, sx, extra, boost)
     }
 

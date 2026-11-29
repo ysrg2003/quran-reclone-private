@@ -1989,8 +1989,8 @@ internal fun MushafPageSurface(
             Modifier
                 .fillMaxWidth()
                 .then(if (isOpeningPage && !fullBleed) Modifier.border(1.dp, Color(0xFFE4D4B8), RoundedCornerShape(18.dp)).padding(6.dp) else Modifier)
-                .then(if (fullBleed) Modifier.padding(horizontal = READER_EDGE_MARGIN_DP.dp, vertical = READER_EDGE_MARGIN_DP.dp) else Modifier.padding(horizontal = READER_EDGE_MARGIN_DP.dp, vertical = 18.dp))
-                // v25.38: page frame (double thin border: gold outside, green inside) drawn inside the 12dp margin. Lines are measured inside it, so fit is unchanged. Pages 1-2 keep their own border.
+                .then(if (fullBleed) Modifier.padding(horizontal = (READER_EDGE_MARGIN_DP - 2).dp, vertical = READER_EDGE_MARGIN_DP.dp) else Modifier.padding(18.dp))
+                // v25.39: page frame (double thin border: gold outside, green inside), inside the existing padding. Lines are measured inside it, so fit logic is unchanged. Pages 1-2 keep their own border.
                 .then(if (!isOpeningPage) Modifier.border(1.5.dp, Color(0xFFC9A55C), RoundedCornerShape(6.dp)).padding(3.dp).border(1.dp, LocalAppearance.current.primary.copy(alpha = 0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 4.dp) else Modifier),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -2052,7 +2052,7 @@ internal fun MushafPageSurface(
                             }
                         }
                     }
-                    Box(Modifier.fillMaxWidth().then(if (sideways) Modifier.nestedScroll(edgeSwipe).horizontalScroll(rememberScrollState()) else Modifier), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.fillMaxWidth().then(if (sideways) Modifier.nestedScroll(edgeSwipe).horizontalScroll(rememberScrollState()) else Modifier)) {
                     Column(
                         (if (sidewaysWidthPx > 0) Modifier.width(with(androidx.compose.ui.platform.LocalDensity.current) { sidewaysWidthPx.toDp() }) else if (sideways) Modifier.width(IntrinsicSize.Max) else Modifier.fillMaxWidth()).then(if (fullBleed && minHeightDp > 0) Modifier.heightIn(min = (minHeightDp - 2 * READER_EDGE_MARGIN_DP).coerceAtLeast(0).dp) else Modifier),
                         verticalArrangement = if (fullBleed) Arrangement.SpaceEvenly else Arrangement.spacedBy(8.dp),
