@@ -105,11 +105,11 @@ object LineFitCache {
     internal fun tableSize() = table.size
     internal fun isPassDisabled() = passDisabled
 
-    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit6-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
+    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit7-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
 
     /** Full key: everything the fit depends on (line width, density, font scale, the scale the line is drawn at, the text). */
     fun fitKey(widthPx: Int, density: Float, fontScale: Float, drawScale: Float, text: String) =
-        "v6|$widthPx|${(density * 100).toInt()}|${(fontScale * 100).toInt()}|${Math.round(drawScale * 10000)}|${text.length}:${text.hashCode()}"
+        "v7|$widthPx|${(density * 100).toInt()}|${(fontScale * 100).toInt()}|${Math.round(drawScale * 10000)}|${text.length}:${text.hashCode()}"
 
     /** Memory lookup (filled by the one-time pass, by the saved file, or by [initialFit] memoising). */
     fun peek(key: String): Fit? = table[key]
@@ -171,7 +171,10 @@ object LineFitCache {
 
     /** A line is centred only if it is an ayah line holding exactly one ayah, ending there (has its end marker), and that ayah is in the list. */
     fun isCenteredLine(line: WordReferenceLine): Boolean =
-        line.type == "ayah" && line.ayahKeys.size == 1 && line.ayahNumbers.isNotEmpty() && line.ayahKeys[0] in CENTERED_LINE_AYAHS
+        line.type == "ayah" && line.ayahNumbers.isNotEmpty() && line.ayahKeys.lastOrNull().let { k ->
+            // v25.46: the downloaded (quran.com) layout can start the line with the tail of the previous ayah (113:4 then 113:5 on one line), so the line is decided by the ayah that ENDS on it.
+            k != null && k in CENTERED_LINE_AYAHS && line.ayahNumbers.last().number == k.substringAfter(':').toIntOrNull()
+        }
 
     /** Natural size and spacing, no stretch (the view centres it). */
     fun shortFit(widthPx: Int, density: Float): Fit {
@@ -182,8 +185,9 @@ object LineFitCache {
     fun fitFor(natural: Float, widthPx: Float, nSpaces: Int, density: Float): Fit {
         val boost = (widthPx / density / 368f).coerceIn(0.7f, 1.9f)
         val total = widthPx / (natural * boost)
-        val sx = total.coerceIn(0.92f, 1.12f)
-        val fs = if (total < 0.92f) total / 0.92f else 1f
+        val sx = if (total < 0.92f) 1f else total.coerceIn(0.92f, 1.12f)
+        // v25.46: below 0.92 the text is shrunk so its ink equals the row (it used to be 8% wider and squeezed afterwards, which pushed it past the frame when the page scale was large).
+        val fs = if (total < 0.92f) total * 0.98f else 1f
         val m = boost * fs
         val extra = if (total > 1.12f && nSpaces > 0 && total <= 1.8f) (widthPx / 1.12f - natural * m) / nSpaces else 0f
         return Fit(m, sx, extra, boost)

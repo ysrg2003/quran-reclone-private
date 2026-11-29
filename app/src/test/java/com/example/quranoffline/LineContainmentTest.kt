@@ -37,13 +37,22 @@ class LineContainmentTest {
 }
 
 class CenteredLinesTest {
-    private fun line(keys: List<String>, marks: Int) =
-        com.example.quranoffline.data.WordReferenceLine(1, "ayah", "aaa bbb XX", keys, (0 until marks).map { com.example.quranoffline.data.WordReferenceAyahNumber(8, 10, "x", 1) }, emptyMap())
-    @Test fun onlyTheListedSingleAyahEndLinesAreCentered() {
+    private fun line(keys: List<String>, nums: List<Int>) =
+        com.example.quranoffline.data.WordReferenceLine(1, "ayah", "aaa bbb XX", keys, nums.map { com.example.quranoffline.data.WordReferenceAyahNumber(8, 10, "x", it) }, emptyMap())
+    @Test fun onlyTheListedAyahEndLinesAreCentered() {
         assertEquals(6, LineFitCache.CENTERED_LINE_AYAHS.size)
-        listOf("106:4", "108:3", "110:3", "113:5", "114:5", "114:6").forEach { assertTrue(it, LineFitCache.isCenteredLine(line(listOf(it), 1))) }
-        assertTrue(!LineFitCache.isCenteredLine(line(listOf("106:3"), 1)))
-        assertTrue(!LineFitCache.isCenteredLine(line(listOf("114:4", "114:5"), 1)))
-        assertTrue(!LineFitCache.isCenteredLine(line(listOf("108:3"), 0)))
+        listOf("106:4", "108:3", "110:3", "113:5", "114:5", "114:6").forEach { k -> assertTrue(k, LineFitCache.isCenteredLine(line(listOf(k), listOf(k.substringAfter(':').toInt())))) }
+        assertTrue(!LineFitCache.isCenteredLine(line(listOf("106:3"), listOf(3))))
+        // 604 in the downloaded layout: the last Al-Falaq line holds the end of ayah 4 and all of ayah 5 -> centered
+        assertTrue(LineFitCache.isCenteredLine(line(listOf("113:4", "113:5"), listOf(4, 5))))
+        // An-Nas line with ayahs 3, 4 and the start of 5 (no end mark for 5) stays justified
+        assertTrue(!LineFitCache.isCenteredLine(line(listOf("114:3", "114:4", "114:5"), listOf(3, 4))))
+        assertTrue(!LineFitCache.isCenteredLine(line(listOf("108:3"), emptyList())))
+    }
+    @Test fun fitForInkNeverPassesTheRowEvenWhenTheFontStartsFarTooBig() {
+        for (natural in listOf(900f, 1500f, 2600f, 5000f)) for (n in listOf(0, 5, 9)) {
+            val f = LineFitCache.fitFor(natural, 1000f, n, 2.75f)
+            assertTrue("natural=$natural m=${f.m}", LineFitCache.inkWidth(natural * f.m / f.boost * f.boost, f, n) <= 1001f)
+        }
     }
 }
