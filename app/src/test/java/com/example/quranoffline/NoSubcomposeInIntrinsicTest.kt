@@ -17,4 +17,11 @@ class NoSubcomposeInIntrinsicTest {
         val f = listOf("src/main/java", "app/src/main/java").map { File(it, "com/example/quranoffline/MainActivity.kt") }.first { it.isFile }
         assertTrue(f.readText().contains("preMeasure = !sideways"))
     }
+    @Test fun enlargedPageUsesFixedWidthAndNoPerZoomPass() {
+        val main = listOf("src/main/java", "app/src/main/java").map { File(it, "com/example/quranoffline/MainActivity.kt") }.first { it.isFile }.readText()
+        assertTrue(main.contains("fixedWidthPx = sidewaysWidthPx"))
+        assertTrue(main.contains("if (sidewaysWidthPx > 0) Modifier.width("))
+        val cache = listOf("src/main/java", "app/src/main/java").map { File(it, "com/example/quranoffline/data/LineFitCache.kt") }.first { it.isFile }.readText()
+        assertTrue(cache.contains("abs(textScale - 1f) > 0.001f) return"))
+    }
 }

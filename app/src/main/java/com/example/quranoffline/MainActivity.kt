@@ -2015,7 +2015,7 @@ internal fun MushafPageSurface(
                     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val availablePx = constraints.maxWidth
-                    val fit = remember(state.currentPage, state.wordReferenceLayout, availablePx) {
+                    val fitAndWidest = remember(state.currentPage, state.wordReferenceLayout, availablePx) {
                         val probe = wordReferenceLines.filter { it.type == "ayah" }.sortedByDescending { it.text.length }.take(3)
                         val widest = probe.maxOfOrNull { l ->
                             measurer.measure(
@@ -2024,10 +2024,13 @@ internal fun MushafPageSurface(
                                 softWrap = false, maxLines = 1,
                             ).size.width
                         } ?: 0
-                        if (widest <= 0 || availablePx <= 0 || availablePx == Constraints.Infinity) 1f else (availablePx.toFloat() / widest * 0.97f).coerceIn(0.4f, 2.2f)
+                        (if (widest <= 0 || availablePx <= 0 || availablePx == Constraints.Infinity) 1f else (availablePx.toFloat() / widest * 0.97f).coerceIn(0.4f, 2.2f)) to widest
                     }
+                    val fit = fitAndWidest.first
                     val effectiveScale = fit * textScale
                     val sideways = textScale > 1.02f
+                    // v25.35: enlarged page width is FIXED up front (widest line at the drawn scale), not IntrinsicSize.Max. Intrinsic width depended on each line's own fit, which depended on its width: lines re-fitted on every layout (shaking).
+                    val sidewaysWidthPx = if (sideways && fitAndWidest.second > 0) (fitAndWidest.second * effectiveScale).toInt().coerceAtLeast(1) else 0
                     // When the sideways scroll is already at its edge, a further drag past it changes the page.
                     val pageNow by rememberUpdatedState(state.currentPage)
                     val pagesNow by rememberUpdatedState(state.totalPages)
@@ -2049,7 +2052,7 @@ internal fun MushafPageSurface(
                     }
                     Box(Modifier.fillMaxWidth().then(if (sideways) Modifier.nestedScroll(edgeSwipe).horizontalScroll(rememberScrollState()) else Modifier)) {
                     Column(
-                        (if (sideways) Modifier.width(IntrinsicSize.Max) else Modifier.fillMaxWidth()).then(if (fullBleed && minHeightDp > 0) Modifier.heightIn(min = (minHeightDp - 2 * READER_EDGE_MARGIN_DP).coerceAtLeast(0).dp) else Modifier),
+                        (if (sidewaysWidthPx > 0) Modifier.width(with(androidx.compose.ui.platform.LocalDensity.current) { sidewaysWidthPx.toDp() }) else if (sideways) Modifier.width(IntrinsicSize.Max) else Modifier.fillMaxWidth()).then(if (fullBleed && minHeightDp > 0) Modifier.heightIn(min = (minHeightDp - 2 * READER_EDGE_MARGIN_DP).coerceAtLeast(0).dp) else Modifier),
                         verticalArrangement = if (fullBleed) Arrangement.SpaceEvenly else Arrangement.spacedBy(8.dp),
                     ) {
                     val circleLine = if (selectedIndices.isEmpty()) -1 else wordReferenceLines.firstOrNull { l -> com.example.quranoffline.data.ayahSegments(l).any { sg -> ayahIndexByKey[sg.first]?.let(selectedIndices::contains) == true } }?.number ?: -1
@@ -2057,6 +2060,7 @@ internal fun MushafPageSurface(
                         WordReferenceLineView(
                             centered = isOpeningPage,
                             preMeasure = !sideways,
+                            fixedWidthPx = sidewaysWidthPx,
                             line = line,
                             state = state,
                             pageAyahs = pageAyahs,

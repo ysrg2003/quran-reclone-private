@@ -62,6 +62,7 @@ internal fun WordReferenceLineView(
     centered: Boolean = false,
     /** v25.34: false in sideways (enlarged text) mode, where a SubcomposeLayout would crash inside the IntrinsicSize column. */
     preMeasure: Boolean = true,
+    fixedWidthPx: Int = 0,
 ) {
     val ayahs = androidx.compose.runtime.remember(line, ayahsByKey, pageAyahsByKey) {
         line.ayahKeys.mapNotNull { key -> ayahsByKey[key] ?: pageAyahsByKey[key] }
@@ -237,7 +238,7 @@ internal fun WordReferenceLineView(
             // v25.34: BoxWithConstraints is a SubcomposeLayout and cannot sit inside the IntrinsicSize.Max column used when the text is enlarged (A+): that crashed.
             // Only pre-measure when the page is not in that sideways mode; there the line fits from its own layout as before.
             if (preMeasure) androidx.compose.foundation.layout.BoxWithConstraints(boxModifier) { boxBody(constraints.maxWidth) }
-            else Box(boxModifier) { boxBody(0) }
+            else Box(boxModifier) { boxBody(fixedWidthPx) }
         }
     }
 }

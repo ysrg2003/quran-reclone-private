@@ -160,6 +160,7 @@ object LineFitCache {
     fun ensure(context: Context, layout: WordReferenceLayout?, widthPx: Int, density: Float, fontScale: Float, textScale: Float) {
         try {
             if (layout == null || widthPx <= 0 || passDisabled) return
+            if (kotlin.math.abs(textScale - 1f) > 0.001f) return // v25.35: enlarged/shrunk text: lines are fitted synchronously and memoised; no whole-Quran pass per zoom step
             val cfg = cfgKey(density, fontScale, textScale)
             if (!needsPass(tableCfg, tableWidth, cfg, widthPx)) { if (!ready.value && !running.get()) ready.value = true; return }
             if (!running.compareAndSet(false, true)) return
