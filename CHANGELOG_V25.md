@@ -94,3 +94,6 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Enlarged text (A+): the page width is now fixed up front (widest line at the drawn scale) instead of IntrinsicSize.Max. The old intrinsic width depended on each line's own fit, which depended on its width, so lines re-fitted on every layout (shaking). Lines now get their final fit before the first frame, like unzoomed pages.
 - Any non-default text scale (A+ and A-) no longer starts a whole-Quran background pass per zoom step (it ran after each button press and competed with the UI). Lines are fitted synchronously and memoised.
 - Untested on a phone.
+
+## v25.36
+- One-time reset of the saved text scale to the default 1.0 (flag textScaleResetV36). The Reading screen has no scale of its own: it uses the one saved setting, whose default is 1.0. A leftover value from zoom testing made it larger. A-/A+ work as before afterwards. Fit unchanged. Untested on a phone.

@@ -6,6 +6,11 @@ import android.content.Context
 class LocalCorrectionSettingsStore(context: Context) {
     private val preferences = context.getSharedPreferences("quran_correction_settings", Context.MODE_PRIVATE)
 
+    init {
+        // v25.36: one-time reset of the saved text scale to the default (1.0). A scale left over from zoom testing / the A+ crash made the Reading screen larger than default.
+        try { if (!preferences.getBoolean("textScaleResetV36", false)) preferences.edit().putFloat("mushafTextScale", CorrectionSettings.DEFAULT_MUSHAF_TEXT_SCALE).putBoolean("textScaleResetV36", true).apply() } catch (t: Throwable) { }
+    }
+
     fun current(): CorrectionSettings = CorrectionSettings(
         automaticCorrectionEnabled = preferences.getBoolean("automaticCorrectionEnabled", CorrectionSettings.DEFAULTS.automaticCorrectionEnabled),
         correctWrongWords = preferences.getBoolean("correctWrongWords", CorrectionSettings.DEFAULTS.correctWrongWords),
