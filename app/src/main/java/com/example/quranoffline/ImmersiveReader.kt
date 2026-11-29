@@ -305,16 +305,6 @@ internal fun ImmersiveReader(
                 onPlayAyah = viewModel::playAyah, onPlayScope = viewModel::playReaderScopeFromHere, onCustom = viewModel::playCustomRange,
             )
         }
-        // v25.25: one-time preparation (first launch, or a new screen width / font scale): every page is fitted once and cached; later launches skip this.
-        com.example.quranoffline.data.LineFitCache.progress.value?.let { p ->
-            Box(Modifier.fillMaxSize().background(LocalAppearance.current.paper), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("تجهيز صفحات المصحف لشاشتك (مرة واحدة فقط)", textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth(0.6f))
-                    Text("${(p * 100).toInt()}%")
-                }
-            }
-        }
         if (barsVisible) {
             Surface(
                 color = LocalAppearance.current.primary.copy(alpha = 0.95f), contentColor = Color.White,

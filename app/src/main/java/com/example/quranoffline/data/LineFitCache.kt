@@ -66,9 +66,9 @@ object LineFitCache {
         } catch (e: Exception) { }
     }
 
-    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit3-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
+    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit4-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
 
-    fun lineKey(text: String) = "${text.length}:${text.hashCode()}"
+    fun lineKey(page: Int, text: String) = "$page|${text.length}:${text.hashCode()}"
 
     /** A new pass is needed when nothing is built yet, the config changed, or the width moved by more than 2% (min 6 px). Jitter of a few px never re-runs it. */
     fun needsPass(readyCfg: String?, readyW: Int, cfg: String, widthPx: Int): Boolean {
@@ -77,7 +77,7 @@ object LineFitCache {
     }
 
     /** Memory only. Null until the pass has finished (or for a line the pass did not cover). */
-    fun lookup(text: String): Fit? = if (ready.value) table[lineKey(text)] else null
+    fun lookup(page: Int, text: String): Fit? = if (ready.value) table[lineKey(page, text)] else null
 
     fun fitFor(natural: Float, widthPx: Float, nSpaces: Int, density: Float): Fit {
         val boost = (widthPx / density / 368f).coerceIn(0.7f, 1.9f)
@@ -101,16 +101,22 @@ object LineFitCache {
         scope.launch {
             try {
                 val tm = TextMeasurer(createFontFamilyResolver(app), Density(density, fontScale), LayoutDirection.Rtl)
-                val style = TextStyle(fontFamily = com.example.quranoffline.WordReferenceFontFamily, fontSize = (22f * textScale).sp)
                 val fresh = ConcurrentHashMap<String, Fit>()
                 val pages = layout.pages
                 var done = 0
                 pages.forEach { pg ->
-                    if (pg.page > 2) pg.lines.forEach { line ->
-                        if (line.type == "ayah") {
+                    if (pg.page > 2) {
+                        val ayahLines = pg.lines.filter { it.type == "ayah" }
+                        // same per-page scale as MainActivity: the page's widest lines are fitted to the width, times the user's text scale
+                        val widest = ayahLines.sortedByDescending { it.text.length }.take(3).maxOfOrNull { l ->
+                            tm.measure(AnnotatedString(l.text), TextStyle(fontFamily = com.example.quranoffline.WordReferenceFontFamily, fontSize = 22.sp), softWrap = false, maxLines = 1).size.width
+                        } ?: 0
+                        val pageFit = if (widest <= 0) 1f else (widthPx.toFloat() / widest * 0.97f).coerceIn(0.4f, 2.2f)
+                        val style = TextStyle(fontFamily = com.example.quranoffline.WordReferenceFontFamily, fontSize = (22f * pageFit * textScale).sp)
+                        ayahLines.forEach { line ->
                             val r = tm.measure(AnnotatedString(line.displayText()), style, softWrap = false, maxLines = 1)
                             val natural = r.getLineRight(0) - r.getLineLeft(0)
-                            if (natural > 0f) fresh[lineKey(line.text)] = fitFor(natural, widthPx.toFloat(), line.text.count { it == ' ' }, density)
+                            if (natural > 0f) fresh[lineKey(pg.page, line.text)] = fitFor(natural, widthPx.toFloat(), line.text.count { it == ' ' }, density)
                         }
                     }
                     done++
