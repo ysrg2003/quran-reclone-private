@@ -97,3 +97,9 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 
 ## v25.36
 - One-time reset of the saved text scale to the default 1.0 (flag textScaleResetV36). The Reading screen has no scale of its own: it uses the one saved setting, whose default is 1.0. A leftover value from zoom testing made it larger. A-/A+ work as before afterwards. Fit unchanged. Untested on a phone.
+
+## v25.37
+- 12dp margin on the left and right (reader and page card), text block centered.
+- All lines centered (text align center, stretch anchored at the centre). Pages 1-2 unchanged.
+- Short lines (natural width under 80% of the row, i.e. total stretch needed above 1.25): natural size and spacing, no stretch, centered. Lines needing up to 1.25 still fit the row as before (sx up to 1.12 plus spacing). Before, lines needing up to 1.8 were stretched with extra spacing.
+- Saved fit table invalidated (cfg fit5, key prefix v5), rebuilt silently once. Untested on a phone.

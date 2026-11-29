@@ -1989,7 +1989,7 @@ internal fun MushafPageSurface(
             Modifier
                 .fillMaxWidth()
                 .then(if (isOpeningPage && !fullBleed) Modifier.border(1.dp, Color(0xFFE4D4B8), RoundedCornerShape(18.dp)).padding(6.dp) else Modifier)
-                .then(if (fullBleed) Modifier.padding(horizontal = (READER_EDGE_MARGIN_DP - 2).dp, vertical = READER_EDGE_MARGIN_DP.dp) else Modifier.padding(18.dp)),
+                .then(if (fullBleed) Modifier.padding(horizontal = READER_EDGE_MARGIN_DP.dp, vertical = READER_EDGE_MARGIN_DP.dp) else Modifier.padding(horizontal = READER_EDGE_MARGIN_DP.dp, vertical = 18.dp)),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (!fullBleed) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -2050,7 +2050,7 @@ internal fun MushafPageSurface(
                             }
                         }
                     }
-                    Box(Modifier.fillMaxWidth().then(if (sideways) Modifier.nestedScroll(edgeSwipe).horizontalScroll(rememberScrollState()) else Modifier)) {
+                    Box(Modifier.fillMaxWidth().then(if (sideways) Modifier.nestedScroll(edgeSwipe).horizontalScroll(rememberScrollState()) else Modifier), contentAlignment = Alignment.TopCenter) {
                     Column(
                         (if (sidewaysWidthPx > 0) Modifier.width(with(androidx.compose.ui.platform.LocalDensity.current) { sidewaysWidthPx.toDp() }) else if (sideways) Modifier.width(IntrinsicSize.Max) else Modifier.fillMaxWidth()).then(if (fullBleed && minHeightDp > 0) Modifier.heightIn(min = (minHeightDp - 2 * READER_EDGE_MARGIN_DP).coerceAtLeast(0).dp) else Modifier),
                         verticalArrangement = if (fullBleed) Arrangement.SpaceEvenly else Arrangement.spacedBy(8.dp),

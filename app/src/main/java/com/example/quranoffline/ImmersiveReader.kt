@@ -112,7 +112,7 @@ internal fun ImmersiveReader(
             Modifier.fillMaxSize()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { toggle() }
                 .verticalScroll(scroll)
-                .padding(horizontal = 2.dp),
+                .padding(horizontal = 0.dp),
         ) {
             // Tasmee/hide/results use the same word view as the memorization section, so colours, hide-ayahs,
             // only-spoken-words, opening basmala and long-press options follow exactly the same rules.
