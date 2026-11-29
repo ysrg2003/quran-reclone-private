@@ -103,3 +103,6 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - All lines centered (text align center, stretch anchored at the centre). Pages 1-2 unchanged.
 - Short lines (natural width under 80% of the row, i.e. total stretch needed above 1.25): natural size and spacing, no stretch, centered. Lines needing up to 1.25 still fit the row as before (sx up to 1.12 plus spacing). Before, lines needing up to 1.8 were stretched with extra spacing.
 - Saved fit table invalidated (cfg fit5, key prefix v5), rebuilt silently once. Untested on a phone.
+
+## v25.38
+- Page frame: thin double border (gold outer 1.5dp, green inner 1dp) around the text block of pages 3+, drawn inside the 12dp margin with 3dp/5dp insets. Lines are measured inside the frame, so fit is unchanged. Pages 1-2 keep their own border. Untested on a phone.
