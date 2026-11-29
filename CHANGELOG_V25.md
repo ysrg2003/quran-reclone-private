@@ -44,3 +44,9 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Fix: the exact v25.14 formula (FitMemo.compute) now runs before the first frame (text measured synchronously once per line, result memoised in memory per width/density/font scale/text scale). No prep screen, no alpha gate, no centering, no stretch flag, no disk cache. onTextLayout still applies the same v25.14 values.
 - Audit vs apk-v25.14: no asset/data/layout JSON changed; no leftover LineFitCache, prep, centering, stretch, alpha-gate code anywhere in app/src.
 - Untested on a phone.
+
+## v25.29 (user 34213827): fitting baseline = v25.15
+- WordReferenceLineView fit block and LineFitCache.kt restored byte-identical from apk-v25.15 (cache lookup for initial values, background precompute, no prep screen, no alpha gate, no centering, no stretch flag). Replaces the v25.28 memo.
+- Removed: FitMemo (v25.28). v25.15 itself has no warm-up call, no prep overlay.
+- Kept: masks, selection tint, stop reveal, audio, bars, muqattaat, circle fixes.
+- Untested on a phone.
