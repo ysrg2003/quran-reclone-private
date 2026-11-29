@@ -32,3 +32,9 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Short lines: option (a) restored (FORCE_STRETCH_SHORT_LINES=false). New flag CENTER_SHORT_LINES=true centers the lines the fit cannot fill (the 8 short ones); set false for the old look.
 - Stop button hid all ayahs (user 33939524/33950678): tasmee start sets hidden=true and stop never cleared it. The Reading tab's stop now reveals the text (stopListening(revealText=true)), and the page scrolls back to the top so the surah header is not clipped. Test: StopRevealTest. Hifz-tab stop is unchanged.
 - Masks over more than the selected ayah (user 33948541): lines were masked by searching each word with indexOf over the whole line, so words of ayah 3 ("الذين", "يؤمنون") also matched inside ayah 4 on the same line (p2 line 6). New lineWordSpans cuts the line by its ayah markers and aligns tokens to the ayah's own words. Test: LineWordSpansTest. A scan of the bundled data: 3 of ~13,300 line segments cannot be aligned (they stay unmasked) and 12 are ambiguous (first match used).
+
+## v25.27 (user 34058785): page fitting reverted to the v25.14 behaviour
+- WordReferenceLineView fit block restored exactly from apk-v25.14 (runtime width-adaptive fit: boost, sx 0.92..1.12, font shrink, word-space widening up to total 1.8, right-anchored, no centering, no alpha gate, no cache).
+- Removed: LineFitCache (cache, prep/progress screen, short-line centering flag, stretch flag), prep overlay in ImmersiveReader, warmFromSaved in QuranViewModel, PrepGateTest and the fit tests.
+- Kept (not layout): exact word masks (lineWordSpans), selection tint around marks, stop-reveal, bars policy, tap handling, circle placement, audio fixes.
+- Untested on a phone.
