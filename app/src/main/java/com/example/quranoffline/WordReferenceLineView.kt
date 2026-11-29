@@ -133,14 +133,12 @@ internal fun WordReferenceLineView(
             val densityNow = androidx.compose.ui.platform.LocalDensity.current
             // v25.15: start from the cached fit for this width/scale, so the line is already fitted on first draw.
             androidx.compose.runtime.remember { com.example.quranoffline.data.LineFitCache.loadSaved(ctxFit); 0 }
-            val fitReadyNow = com.example.quranoffline.data.LineFitCache.ready.value // read at first composition only: a shown line is never re-fitted when the table arrives
-            val cachedFit = androidx.compose.runtime.remember(line, textScale, state.currentPage) {
-                if (centered || !fitReadyNow) null else com.example.quranoffline.data.LineFitCache.lookup(state.currentPage, line.text)
-            }
-            val fitState = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(cachedFit?.sx ?: 1f) }
-            val fontFit = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(cachedFit?.m ?: 1f) }
-            val spacePx = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(cachedFit?.space ?: 0f) }
-            val boostState = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(cachedFit?.boost ?: 1f) }
+            val fitState = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            val fontFit = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            val spacePx = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            val boostState = androidx.compose.runtime.remember(line, textScale) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            val seededOk = androidx.compose.runtime.remember(line, textScale) { booleanArrayOf(false) }
+            val fitMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
             val nSpaces = androidx.compose.runtime.remember(line) { line.text.count { it == ' ' } }
             val tapCb = androidx.compose.runtime.rememberUpdatedState(Triple(onPlainTap, onTapAyah, onOpenAyahActions))
             val anySelected = selectedIndices.isNotEmpty()
@@ -154,7 +152,7 @@ internal fun WordReferenceLineView(
                 val key = if (off != null) com.example.quranoffline.data.ayahKeyAtOffset(segments, off) else null
                 return key?.let { ayahsByKey[it] ?: pageAyahsByKey[it] } ?: primaryNow.value
             }
-            Box(
+            androidx.compose.foundation.layout.BoxWithConstraints(
             Modifier.fillMaxWidth()
                 .background(background)
                 .pointerInput(line) {
@@ -169,6 +167,30 @@ internal fun WordReferenceLineView(
                 }
                 .padding(vertical = 2.dp),
         ) {
+            // v25.33: the line gets its FINAL fit before its first frame (table value, else measured right now with the same measurer and formula, memoised).
+            // Nothing adjusts it after it is drawn. The one-time background pass only pre-fills the same memory.
+            if (!centered) {
+                val wPx = constraints.maxWidth
+                androidx.compose.runtime.remember(line, textScale, wPx, densityNow.density, densityNow.fontScale) {
+                    seededOk[0] = false
+                    if (wPx > 0 && wPx < 100000) {
+                        val key = com.example.quranoffline.data.LineFitCache.fitKey(wPx, densityNow.density, densityNow.fontScale, textScale, line.text)
+                        val hit = com.example.quranoffline.data.LineFitCache.peek(key) != null
+                        val f = com.example.quranoffline.data.LineFitCache.initialFit(key, wPx, nSpaces, densityNow.density) {
+                            runCatching {
+                                val r = fitMeasurer.measure(AnnotatedString(line.displayText()), androidx.compose.ui.text.TextStyle(fontFamily = WordReferenceFontFamily, fontSize = fontSize), softWrap = false, maxLines = 1)
+                                r.getLineRight(0) - r.getLineLeft(0)
+                            }.getOrDefault(0f)
+                        }
+                        android.util.Log.i("LineFit", "page=${state.currentPage} table=${if (hit) "hit" else "miss(computed before draw)"} ok=${f != null}")
+                        if (f != null) { fitState.floatValue = f.sx; fontFit.floatValue = f.m; spacePx.floatValue = f.space; boostState.floatValue = f.boost; seededOk[0] = true }
+                    }
+                    0
+                }
+                androidx.compose.runtime.LaunchedEffect(wPx, densityNow.density, densityNow.fontScale) {
+                    if (wPx > 0) com.example.quranoffline.data.LineFitCache.ensure(ctxFit, state.wordReferenceLayout, wPx, densityNow.density, densityNow.fontScale, state.correctionSettings.mushafTextScale)
+                }
+            }
             // Justify: measure the natural ink width once per line/size and stretch it to the full row width (clamped).
             val selectedKeys = androidx.compose.runtime.remember(selectedIndices, segments, ayahIndexByKey) {
                 segments.filter { ayahIndexByKey[it.first]?.let(selectedIndices::contains) == true }
@@ -193,16 +215,9 @@ internal fun WordReferenceLineView(
                         val ink = r.getLineRight(0) - r.getLineLeft(0)
                         val natural = (ink - spacePx.floatValue * nSpaces) / fontFit.floatValue // ink at font multiplier 1, no extra spacing
                         if (natural > 0f) {
-                            val wPx = r.size.width
-                            // v25.31: the width starts the one startup pass; a line that has its value from the in-memory table is never recomputed or corrected here.
-                            com.example.quranoffline.data.LineFitCache.ensure(ctxFit, state.wordReferenceLayout, wPx, densityNow.density, densityNow.fontScale, state.correctionSettings.mushafTextScale)
-                            if (cachedFit == null) {
-                                // no table value yet (first-ever run, or a line the table does not cover): fit live from the line's own layout, exactly as v25.14
-                                val fit = com.example.quranoffline.data.LineFitCache.fitFor(natural, wPx.toFloat(), nSpaces, densityNow.density)
-                                if (kotlin.math.abs(fit.boost - boostState.floatValue) > 0.004f) boostState.floatValue = fit.boost
-                                if (kotlin.math.abs(fit.m - fontFit.floatValue) > 0.004f) fontFit.floatValue = fit.m
-                                if (kotlin.math.abs(fit.sx - fitState.floatValue) > 0.004f) fitState.floatValue = fit.sx
-                                if (kotlin.math.abs(fit.space - spacePx.floatValue) > 0.5f) spacePx.floatValue = fit.space
+                            if (!seededOk[0]) { // fallback only when measuring before draw was impossible
+                                val fit = com.example.quranoffline.data.LineFitCache.fitFor(natural, r.size.width.toFloat(), nSpaces, densityNow.density)
+                                fontFit.floatValue = fit.m; fitState.floatValue = fit.sx; spacePx.floatValue = fit.space; boostState.floatValue = fit.boost
                             }
                         }
                     }

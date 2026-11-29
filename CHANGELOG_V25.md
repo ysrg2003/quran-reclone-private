@@ -68,3 +68,11 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - Fix: key is (density, font scale, USER text scale, width +-2%), constant across pages. The pass now replicates the per-page scale for every page (same formula as MainActivity) and stores values per (page, line). One pass, one saved file (fit4).
 - Prep/progress overlay removed completely. No alpha gate: lines show with the live v25.14 fit until the table exists; a shown line is never re-fitted when the table arrives; newly shown lines take table values.
 - Untested on a phone.
+
+## v25.33 (user 34814011, 34820379, 34824511): final fit before first frame; launch-time pass independent of entry path
+- Why v25.32 showed a post-draw fit: lines started unfitted (font 1, stretch 1) and the table was only a hint; when the table missed (pass not finished, pass started only from a rendered line's layout, so never from the Juz tab, or a key mismatch) the line fitted itself AFTER drawing.
+- Fix: each line is fitted BEFORE its first frame: BoxWithConstraints gives the width, the table value is used if present, else the natural width is measured right now with Compose's TextMeasurer and the same v25.15 formula, then memoised. onTextLayout no longer changes the fit (fallback only if measuring was impossible).
+- Table key = full (width, density, font scale, drawn scale, text); the one-time pass pre-fills the same memory for all pages 3+ and saves one file.
+- The pass starts at app launch from the ViewModel (saved width, else screen estimate; first real width corrects it silently), so Juz/surah/search/bookmark/last-position entry makes no difference. All pages render through one composable (MainActivity 2057).
+- Debug log per line: "LineFit page=N table=hit|miss(computed before draw)".
+- No overlay, no alpha gate. Untested on a phone.

@@ -26,3 +26,20 @@ class PrepGateTest {
         assertEquals(0f, LineFitCache.fitFor(400f, 1056f, 6, 2.75f).space, 1e-6f)
     }
 }
+
+class FirstDrawFitTest {
+    @Test fun tableHitIsUsedWithoutMeasuring() {
+        val key = LineFitCache.fitKey(1056, 2.75f, 1f, 2.2f, "abc")
+        val stored = LineFitCache.Fit(1.1f, 1.0f, 0f, 1.04f); LineFitCache.remember(key, stored)
+        var measured = false
+        val f = LineFitCache.initialFit(key, 1056, 3, 2.75f) { measured = true; 1000f }
+        assertEquals(stored, f); assertFalse(measured)
+    }
+    @Test fun missIsComputedBeforeDrawWithTheSameFormulaAndMemoised() {
+        val key = LineFitCache.fitKey(1056, 2.75f, 1f, 2.3f, "xyz")
+        val f = LineFitCache.initialFit(key, 1056, 5, 2.75f) { 1000f }!!
+        assertEquals(LineFitCache.fitFor(1000f, 1056f, 5, 2.75f), f)   // the value the line is first drawn with is the final one
+        assertEquals(f, LineFitCache.peek(key))
+        assertEquals(null, LineFitCache.initialFit(LineFitCache.fitKey(1056, 2.75f, 1f, 2.4f, "none"), 1056, 5, 2.75f) { 0f })
+    }
+}
