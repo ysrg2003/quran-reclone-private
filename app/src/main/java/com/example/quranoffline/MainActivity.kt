@@ -2056,6 +2056,7 @@ internal fun MushafPageSurface(
                     wordReferenceLines.forEach { line ->
                         WordReferenceLineView(
                             centered = isOpeningPage,
+                            preMeasure = !sideways,
                             line = line,
                             state = state,
                             pageAyahs = pageAyahs,

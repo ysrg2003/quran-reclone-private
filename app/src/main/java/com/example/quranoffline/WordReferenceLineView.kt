@@ -60,6 +60,8 @@ internal fun WordReferenceLineView(
     onClearSelection: () -> Unit = {},
     /** v24.1: pages 1 and 2 only (user 26214871): centred text, no stretch to full width. */
     centered: Boolean = false,
+    /** v25.34: false in sideways (enlarged text) mode, where a SubcomposeLayout would crash inside the IntrinsicSize column. */
+    preMeasure: Boolean = true,
 ) {
     val ayahs = androidx.compose.runtime.remember(line, ayahsByKey, pageAyahsByKey) {
         line.ayahKeys.mapNotNull { key -> ayahsByKey[key] ?: pageAyahsByKey[key] }
@@ -152,8 +154,7 @@ internal fun WordReferenceLineView(
                 val key = if (off != null) com.example.quranoffline.data.ayahKeyAtOffset(segments, off) else null
                 return key?.let { ayahsByKey[it] ?: pageAyahsByKey[it] } ?: primaryNow.value
             }
-            androidx.compose.foundation.layout.BoxWithConstraints(
-            Modifier.fillMaxWidth()
+            val boxModifier = Modifier.fillMaxWidth()
                 .background(background)
                 .pointerInput(line) {
                     detectTapGestures(
@@ -165,12 +166,12 @@ internal fun WordReferenceLineView(
                         onLongPress = { o -> hitAyah(o.x, o.y, size.width)?.let { onLongPressAyah(it.surah, it.ayah) } },
                     )
                 }
-                .padding(vertical = 2.dp),
-        ) {
+                .padding(vertical = 2.dp)
+            val boxBody: @androidx.compose.runtime.Composable (Int) -> Unit = { wPxIn ->
             // v25.33: the line gets its FINAL fit before its first frame (table value, else measured right now with the same measurer and formula, memoised).
             // Nothing adjusts it after it is drawn. The one-time background pass only pre-fills the same memory.
             if (!centered) {
-                val wPx = constraints.maxWidth
+                val wPx = wPxIn
                 androidx.compose.runtime.remember(line, textScale, wPx, densityNow.density, densityNow.fontScale) {
                     seededOk[0] = false
                     if (wPx > 0 && wPx < 100000) {
@@ -232,7 +233,11 @@ internal fun WordReferenceLineView(
                 lineHeight = (34f * textScale * (if (centered) 1f else boostState.floatValue)).sp,
                 softWrap = false,
             )
-        }
+            }
+            // v25.34: BoxWithConstraints is a SubcomposeLayout and cannot sit inside the IntrinsicSize.Max column used when the text is enlarged (A+): that crashed.
+            // Only pre-measure when the page is not in that sideways mode; there the line fits from its own layout as before.
+            if (preMeasure) androidx.compose.foundation.layout.BoxWithConstraints(boxModifier) { boxBody(constraints.maxWidth) }
+            else Box(boxModifier) { boxBody(0) }
         }
     }
 }

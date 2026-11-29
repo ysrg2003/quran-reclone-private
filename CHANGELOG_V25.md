@@ -76,3 +76,10 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - The pass starts at app launch from the ViewModel (saved width, else screen estimate; first real width corrects it silently), so Juz/surah/search/bookmark/last-position entry makes no difference. All pages render through one composable (MainActivity 2057).
 - Debug log per line: "LineFit page=N table=hit|miss(computed before draw)".
 - No overlay, no alpha gate. Untested on a phone.
+
+## v25.34 (user 34881175, 34888202): crash fix (A+ then crash on every launch)
+- Root cause (code evidence, not a device log): v25.33 wrapped each line in BoxWithConstraints (a SubcomposeLayout). When the text is enlarged (A+ above 1.02) MainActivity lays the page in a Column with IntrinsicSize.Max (sideways mode). Compose throws IllegalStateException for intrinsic measurement of a SubcomposeLayout, so tapping A+ crashed, and because the enlarged scale is persisted, every launch that drew a page crashed again.
+- Fix: new parameter preMeasure (MainActivity passes !sideways). BoxWithConstraints only when preMeasure; sideways pages use a plain Box and fit from their own layout, as before v25.28. No scale reset needed: the persisted scale no longer crashes.
+- Hardening of the fit file: every read/parse/write in try/catch(Throwable), atomic temp+rename, size and entry caps, NaN/garbage/truncated/empty files are deleted and ignored; a leftover pass marker twice in a row disables the background pass for good; the pass runs under a CoroutineExceptionHandler and any failure disables it; memo map capped; no screen-width estimate pass.
+- Tests: FitFileSafetyTest (empty, truncated, garbage, NaN, bad header, marker rules, round trip), NoSubcomposeInIntrinsicTest.
+- Untested on a phone.
