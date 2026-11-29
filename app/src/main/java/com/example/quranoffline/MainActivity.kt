@@ -2018,7 +2018,8 @@ internal fun MushafPageSurface(
                     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
                     BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val availablePx = constraints.maxWidth
-                    val fitAndWidest = remember(state.currentPage, state.wordReferenceLayout, availablePx) {
+                    val landscapeForFit = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+                    val fitAndWidest = remember(state.currentPage, state.wordReferenceLayout, availablePx, landscapeForFit) {
                         val probe = wordReferenceLines.filter { it.type == "ayah" }.sortedByDescending { it.text.length }.take(3)
                         val widest = probe.maxOfOrNull { l ->
                             measurer.measure(
@@ -2027,13 +2028,15 @@ internal fun MushafPageSurface(
                                 softWrap = false, maxLines = 1,
                             ).size.width
                         } ?: 0
-                        (if (widest <= 0 || availablePx <= 0 || availablePx == Constraints.Infinity) 1f else (availablePx.toFloat() / widest * 0.97f).coerceIn(0.4f, 2.2f)) to widest
+                        (if (widest <= 0 || availablePx <= 0 || availablePx == Constraints.Infinity) 1f else (availablePx.toFloat() / widest * 0.97f).coerceIn(0.4f, if (landscapeForFit) 4f else 2.2f)) to widest
                     }
                     val fit = fitAndWidest.first
                     // v25.43 (user 36481866/36484056): in landscape the page uses the FULL screen width (lines justified across it) and is never sideways-scrolled.
                     // A saved text scale above 1.0 made the landscape page wider than the screen (fit already fills the wide screen, then x scale): half the page, scroll flipped pages.
                     val isLandscapeNow = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
-                    val effectiveScale = if (isLandscapeNow) (if (isOpeningPage) fit * 0.92f else fit) else fit * textScale
+                    // v25.47: justified pages divide the page fit by the line boost (the line fit multiplies it back), so a short centred line and its neighbours get the same size. Opening pages (no line fit) use the page fit directly.
+                    val landscapeBoost = com.example.quranoffline.data.LineFitCache.pageBoost(availablePx.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density)
+                    val effectiveScale = if (isLandscapeNow) (if (isOpeningPage) fit * 0.97f else fit / landscapeBoost) else fit * textScale
                     val sideways = textScale > 1.02f && !isLandscapeNow
                     // v25.35: enlarged page width is FIXED up front (widest line at the drawn scale), not IntrinsicSize.Max. Intrinsic width depended on each line's own fit, which depended on its width: lines re-fitted on every layout (shaking).
                     val sidewaysWidthPx = if (sideways && fitAndWidest.second > 0) (fitAndWidest.second * effectiveScale).toInt().coerceAtLeast(1) else 0

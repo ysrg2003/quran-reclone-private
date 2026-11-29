@@ -1113,7 +1113,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 if (update.isFinal || update.segmentCompleted) persistCheckpoint(result.currentAyahIndex, result.currentWordInAyah)
                 if (tasmeeEndIndex >= 0 && result.currentAyahIndex > tasmeeEndIndex && correction == null) {
-                    stopListening()
+                    stopListening(revealText = true) // v25.47: nothing stays hidden after the range is finished
                     // v25.46 (user 37016875): the last word of the range was recited correctly -> tasmee ends and the selection clears by itself (bottom-bar or circle mic).
                     state.value = state.value.copy(selectedAyahIndices = emptyList(), selectionBase = -1, notice = "اكتمل تسميع الآيات المحددة.")
                     return

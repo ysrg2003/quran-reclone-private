@@ -55,4 +55,21 @@ class CenteredLinesTest {
             assertTrue("natural=$natural m=${f.m}", LineFitCache.inkWidth(natural * f.m / f.boost * f.boost, f, n) <= 1001f)
         }
     }
+    // v25.47: the Falaq last line (centred) was bigger than its neighbours and passed the right border.
+    @Test fun centredShortLineStaysInsideTheRowAndMatchesTheJustifiedFontWhenItFits() {
+        val w = 1190; val d = 3f
+        val boost = LineFitCache.pageBoost(w.toFloat(), d)
+        // too wide at the boost: shrunk into the row
+        val big = LineFitCache.shortFit(w, d, natural = 1400f)
+        assertTrue(1400f * big.m <= w)
+        assertEquals(1f, big.sx, 0f)
+        // fits at the boost: same multiplier as a justified neighbour whose fs is 1
+        val fits = LineFitCache.shortFit(w, d, natural = 500f)
+        assertEquals(boost, fits.m, 1e-4f)
+        val neighbour = LineFitCache.fitFor(w / boost * 1.02f, w.toFloat(), 8, d)
+        assertEquals(fits.m, neighbour.m, 1e-4f)
+    }
+    @Test fun afterTasmeeEndsNothingStaysHidden() {
+        assertTrue(!com.example.quranoffline.data.hiddenAfterStop(true, true))
+    }
 }

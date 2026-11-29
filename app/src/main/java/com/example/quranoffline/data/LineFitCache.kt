@@ -177,9 +177,16 @@ object LineFitCache {
         }
 
     /** Natural size and spacing, no stretch (the view centres it). */
-    fun shortFit(widthPx: Int, density: Float): Fit {
-        val boost = (widthPx / density / 368f).coerceIn(0.7f, 1.9f)
-        return Fit(boost, 1f, 0f, boost)
+    fun pageBoost(widthPx: Float, density: Float): Float = (widthPx / density / 368f).coerceIn(0.7f, 1.9f)
+
+    /**
+     * v25.47: the centred (short) line uses the SAME font multiplier as its justified neighbours (the boost), but never wider than the row:
+     * [natural] is its ink at multiplier 1 (0 = unknown). The neighbours' fit also stops at the row, so the two sizes agree.
+     */
+    fun shortFit(widthPx: Int, density: Float, natural: Float = 0f): Fit {
+        val boost = pageBoost(widthPx.toFloat(), density)
+        val fs = if (natural > 0f && widthPx > 0) minOf(1f, widthPx / (natural * boost) * 0.97f) else 1f
+        return Fit(boost * fs, 1f, 0f, boost)
     }
 
     fun fitFor(natural: Float, widthPx: Float, nSpaces: Int, density: Float): Fit {

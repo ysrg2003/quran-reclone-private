@@ -186,7 +186,10 @@ internal fun WordReferenceLineView(
                                 r.getLineRight(0) - r.getLineLeft(0)
                             }.getOrDefault(0f)
                         }
-                        val fc = if (shortRule) com.example.quranoffline.data.LineFitCache.shortFit(wPx, densityNow.density) else if (f != null) com.example.quranoffline.data.LineFitCache.contain(key, f, wPx, nSpaces) { m ->
+                        val fc = if (shortRule) com.example.quranoffline.data.LineFitCache.shortFit(wPx, densityNow.density, runCatching {
+                            val r0 = fitMeasurer.measure(AnnotatedString(line.displayText()), androidx.compose.ui.text.TextStyle(fontFamily = WordReferenceFontFamily, fontSize = fontSize), softWrap = false, maxLines = 1)
+                            r0.getLineRight(0) - r0.getLineLeft(0)
+                        }.getOrDefault(0f)) else if (f != null) com.example.quranoffline.data.LineFitCache.contain(key, f, wPx, nSpaces) { m ->
                             val r2 = fitMeasurer.measure(AnnotatedString(line.displayText()), androidx.compose.ui.text.TextStyle(fontFamily = WordReferenceFontFamily, fontSize = fontSize * m), softWrap = false, maxLines = 1)
                             r2.getLineRight(0) - r2.getLineLeft(0)
                         } else null
@@ -224,7 +227,7 @@ internal fun WordReferenceLineView(
                         val natural = (ink - spacePx.floatValue * nSpaces) / fontFit.floatValue // ink at font multiplier 1, no extra spacing
                         if (natural > 0f) {
                             if (!seededOk[0]) { // fallback only when measuring before draw was impossible
-                                val fit = if (shortRule) com.example.quranoffline.data.LineFitCache.shortFit(r.size.width, densityNow.density) else com.example.quranoffline.data.LineFitCache.fitFor(natural, r.size.width.toFloat(), nSpaces, densityNow.density)
+                                val fit = if (shortRule) com.example.quranoffline.data.LineFitCache.shortFit(r.size.width, densityNow.density, natural) else com.example.quranoffline.data.LineFitCache.fitFor(natural, r.size.width.toFloat(), nSpaces, densityNow.density)
                                 fontFit.floatValue = fit.m; fitState.floatValue = fit.sx; spacePx.floatValue = fit.space; boostState.floatValue = fit.boost; shortLine.value = shortRule
                             }
                         }
