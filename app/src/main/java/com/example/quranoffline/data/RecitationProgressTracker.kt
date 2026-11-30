@@ -92,6 +92,8 @@ class RecitationProgressTracker(
     private var lastTranscriptTokens: List<String> = emptyList()
     private var pendingWordPrefix: String? = null
     private var muqattaatLeftover: List<MuqattaatLetter> = emptyList()
+    /** v25.62: letters of a muqatta'at word heard so far are held back from the committed transcript, so the next update re-delivers the whole spelled phrase. */
+    private var muqattaatHeld = false
 
     /** v25.61: letters still expected when the word to judge is a muqatta'at word, else null (normal listening). */
     fun expectedMuqattaatUnits(): List<MuqattaatLetter>? {
@@ -134,7 +136,7 @@ class RecitationProgressTracker(
         awaitingResume = false
         resumeAnchorLocalIndex = 0
         lastTranscriptTokens = emptyList()
-        pendingWordPrefix = null
+        pendingWordPrefix = null; muqattaatHeld = false
         stopProcessingSegment = false
         cachedEvaluation = RecitationEvaluation(
             words = evaluationWords.toList(),
@@ -168,7 +170,7 @@ class RecitationProgressTracker(
         activeCorrectionGlobalIndex = -1
         committedTokens.clear()
         lastTranscriptTokens = emptyList()
-        pendingWordPrefix = null
+        pendingWordPrefix = null; muqattaatHeld = false
         stopProcessingSegment = false
     }
 
@@ -182,6 +184,8 @@ class RecitationProgressTracker(
 
         if (stable) {
             stopProcessingSegment = false
+            if (muqattaatHeld) { pendingWordPrefix = null; muqattaatHeld = false }
+            var heldTokenCount = 0
             val newTokens = suffixAfterCommitted(tokens)
             val contextWordIndex = currentGlobalWordIndex()
             val contextMatched = matchCompleteAyahFromReference(newTokens)
@@ -211,12 +215,14 @@ class RecitationProgressTracker(
                 val muqattaatPhrase = newTokens.drop(index).joinToString(" ")
                 if (expectedCurrent != null && Muqattaat.isPotentialPrefix(expectedCurrent, muqattaatPhrase)) {
                     pendingWordPrefix = muqattaatPhrase
+                    muqattaatHeld = true
+                    heldTokenCount = newTokens.size - index
                     spokenGlobalWordIndex = currentGlobalWordIndex()
                     break
                 }
                 if (pendingWordPrefix != null) {
                     val pending = pendingWordPrefix.orEmpty()
-                    pendingWordPrefix = null
+                    pendingWordPrefix = null; muqattaatHeld = false
                     when {
                         matchesCurrentExpected(token) -> Unit
                         matchesCurrentExpected(pending + token) -> token = pending + token
@@ -254,7 +260,7 @@ class RecitationProgressTracker(
                 index++
             }
             committedTokens.clear()
-            committedTokens.addAll(tokens)
+            committedTokens.addAll(if (muqattaatHeld && heldTokenCount in 1..tokens.size) tokens.dropLast(heldTokenCount) else tokens)
             cachedEvaluation = buildEvaluation()
         }
 
