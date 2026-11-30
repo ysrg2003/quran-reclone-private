@@ -84,6 +84,14 @@ object CorrectedErrorGroups {
         errors.groupBy { it.surah }.map { (k, v) -> k to v.sortedByDescending { it.correctedAt } }.sortedByDescending { it.second.first().correctedAt }
 
     /** Keeps every word of the newest [surahs] surahs; words of older surahs are dropped. */
+    /** v25.60: pure merge used by the store. A just-recorded word can never be dropped: its surahs are always kept, on top of the newest [surahs]. */
+    fun merge(existing: List<CorrectedRecitationError>, added: List<CorrectedRecitationError>, surahs: Int, maxEntries: Int): List<CorrectedRecitationError> {
+        val all = (existing + added).distinctBy { it.id }.sortedByDescending { it.correctedAt }.take(maxEntries)
+        val protect = added.map { it.surah }.toSet()
+        val keep = bySurah(all).take(surahs.coerceAtLeast(1)).map { it.first }.toSet() + protect
+        return all.filter { it.surah in keep }
+    }
+
     fun keepNewestSurahs(errors: List<CorrectedRecitationError>, surahs: Int): List<CorrectedRecitationError> =
         bySurah(errors).take(surahs.coerceAtLeast(1)).flatMap { it.second }.sortedByDescending { it.correctedAt }
 }
@@ -100,11 +108,7 @@ class LocalRecitationErrorStore(private val context: Context) {
 
     fun appendAll(errors: List<CorrectedRecitationError>) {
         if (errors.isEmpty()) return
-        val merged = (list() + errors)
-            .distinctBy { it.id }
-            .sortedByDescending { it.correctedAt }
-            .take(maxEntries)
-            .let { CorrectedErrorGroups.keepNewestSurahs(it, HistoryRowsPref.getErrors(context)) }
+        val merged = CorrectedErrorGroups.merge(list(), errors, HistoryRowsPref.getErrors(context), maxEntries)
         preferences.edit().putString(key, CorrectedRecitationErrorCodec.encode(merged)).apply()
     }
 

@@ -1250,6 +1250,9 @@ private fun HistoryScreen(
                     var errN by remember { mutableStateOf(com.example.quranoffline.data.HistoryRowsPref.getErrors(ctxH)) }
                     var errAll by remember { mutableStateOf(false) }
                     var openSurah by remember { mutableStateOf<Int?>(null) }
+                    // v25.60: the newest surah starts open so a freshly recorded word is visible at once.
+                    val newestSurah = state.correctedErrors.maxByOrNull { it.correctedAt }?.surah
+                    val shownSurah = if (openSurah == -1) null else (openSurah ?: newestSurah)
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text("عدد السور المحفوظة: $errN (الأقدم يُحذف عند التسجيل التالي)", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Color(0xFF6E4B25))
                         OutlinedButton(onClick = { errN = (errN - 1).coerceAtLeast(1); com.example.quranoffline.data.HistoryRowsPref.setErrors(ctxH, errN) }) { Text("-") }
@@ -1259,10 +1262,10 @@ private fun HistoryScreen(
                     val groups = com.example.quranoffline.data.CorrectedErrorGroups.bySurah(state.correctedErrors)
                     (if (errAll) groups else groups.take(errN)).forEach { (surah, list) ->
                         val nm = state.metadata?.sura(surah)?.arabicName ?: "سورة $surah"
-                        OutlinedButton(onClick = { openSurah = if (openSurah == surah) null else surah }, modifier = Modifier.fillMaxWidth()) {
+                        OutlinedButton(onClick = { openSurah = if (shownSurah == surah) -1 else surah }, modifier = Modifier.fillMaxWidth()) {
                             Text("$nm • ${list.size} كلمة مصححة", color = Color(0xFF6E4B25))
                         }
-                        if (openSurah == surah) {
+                        if (shownSurah == surah) {
                             list.forEach { error ->
                                 Text(
                                     "الآية ${error.ayah} • الكلمة ${error.localWordIndex + 1} • المتوقع: ${error.expected} • سُمع: ${error.observed ?: "—"} • صُحح بـ: ${error.correctedWith ?: "—"}",

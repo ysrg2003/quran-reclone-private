@@ -64,3 +64,28 @@ class CorrectedErrorGroupsTest {
         org.junit.Assert.assertEquals(6, kept.size)
     }
 }
+
+class CorrectedErrorRecordingTest {
+    private fun e(id: String, surah: Int, t: Long) = CorrectedRecitationError(id, surah, 1, 0, "x", "y", "x", CorrectionKind.WRONG_WORD, t)
+
+    @org.junit.Test fun newTasmeeErrorIsRecordedAndShownUnderItsSurah() {
+        val old = (1..4).map { e("o$it", it + 10, 100L + it) }
+        val fresh = listOf(e("n1", 2, 5000), e("n2", 2, 5001))
+        val merged = CorrectedErrorGroups.merge(old, fresh, 4, 20000)
+        val g = CorrectedErrorGroups.bySurah(merged)
+        org.junit.Assert.assertEquals(2, g.first().first)
+        org.junit.Assert.assertEquals(listOf("n2", "n1"), g.first().second.map { it.id })
+    }
+
+    @org.junit.Test fun newErrorSurvivesEvenWithClockSkewAndSmallCap() {
+        val old = (1..4).map { e("o$it", it + 10, 9_000_000L + it) } // "newer" than the new word
+        val merged = CorrectedErrorGroups.merge(old, listOf(e("n1", 2, 5)), 1, 20000)
+        org.junit.Assert.assertTrue(merged.any { it.id == "n1" })
+    }
+
+    @org.junit.Test fun repeatedAppendOfSameResultAddsNothing() {
+        val a = listOf(e("n1", 2, 5))
+        val m1 = CorrectedErrorGroups.merge(emptyList(), a, 4, 20000)
+        org.junit.Assert.assertEquals(1, CorrectedErrorGroups.merge(m1, a, 4, 20000).size)
+    }
+}
