@@ -29,6 +29,8 @@ object PronunciationSpeechMatcher {
         val expected = normalizeArabicForComparison(reference.spoken)
         val actual = normalizeArabicForComparison(observed)
         if (expected == actual) return true
+        // v25.65 (user 40126494): waqf. At a pause a final ta marbuta is read as ha (الصلاة -> الصلاه). Only the last letter, only ة.
+        if (expected.endsWith('ة') && expected.dropLast(1) + "ه" == actual) return true
         if (reference.spokenTokens.size > 1 && expected.split(' ').filter(String::isNotBlank) == actual.split(' ').filter(String::isNotBlank)) return true
         return reference.maddPositions.isNotEmpty() && collapseValidMaddRepeats(actual, expected, reference.maddPositions) == expected
     }
