@@ -13,19 +13,33 @@ object LetterByLetter {
         data object Wait : Decision
     }
 
-    fun decide(remaining: List<MuqattaatLetter>, previous: MuqattaatLetter?, text: String): Decision {
+    fun decide(remaining: List<MuqattaatLetter>, previous: MuqattaatLetter?, text: String): Decision =
+        decideSeq(remaining, listOfNotNull(previous), text)
+
+    /**
+     * v25.64: several letters spoken back to back are all accepted at once (greedy, in order). [previous] are the letters
+     * already accepted in this recognizer segment (or the tail of the last one): their repeats at the start of the text are skipped.
+     */
+    fun decideSeq(remaining: List<MuqattaatLetter>, previous: List<MuqattaatLetter>, text: String): Decision {
         if (remaining.isEmpty()) return Decision.Wait
         var tokens = Muqattaat.speechTokens(text)
         val expected = remaining.first()
-        // The tail of the letter just accepted can be heard again at the start of the next segment: skip it.
-        if (previous != null) {
-            while (tokens.isNotEmpty() && Muqattaat.unitMatchesToken(previous, tokens.first()) && !Muqattaat.unitMatchesToken(expected, tokens.first())) tokens = tokens.drop(1)
+        for (p in previous) {
+            if (tokens.isNotEmpty() && Muqattaat.unitMatchesToken(p, tokens.first()) && !Muqattaat.unitMatchesToken(expected, tokens.first())) tokens = tokens.drop(1)
         }
-        val first = tokens.firstOrNull() ?: return Decision.Wait
-        val fused = Muqattaat.fusedLetterCount(remaining, first)
-        if (fused >= 2) return Decision.Accept(remaining.take(fused))
-        if (Muqattaat.unitMatchesToken(expected, first) || Muqattaat.isNamePrefix(expected, first)) return Decision.Accept(listOf(expected))
-        return Decision.Wait
+        if (tokens.isEmpty()) return Decision.Wait
+        val accepted = mutableListOf<MuqattaatLetter>()
+        var i = 0
+        while (i < tokens.size && accepted.size < remaining.size) {
+            val rest = remaining.drop(accepted.size)
+            val tok = tokens[i]
+            val fused = Muqattaat.fusedLetterCount(rest, tok)
+            if (fused >= 2) { accepted += rest.take(fused); i++; continue }
+            val exp = rest.first()
+            val last = i == tokens.lastIndex
+            if (Muqattaat.unitMatchesToken(exp, tok) || (last && Muqattaat.isNamePrefix(exp, tok))) { accepted += exp; i++ } else break
+        }
+        return if (accepted.isEmpty()) Decision.Wait else Decision.Accept(accepted)
     }
 }
 

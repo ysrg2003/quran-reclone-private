@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         versionCode = 1
         manifestPlaceholders["appLabel"] = System.getenv("RECLONE_APP_LABEL") ?: "Quran Memorization Online"
-        versionName = "0.1.0-v25.63"
+        versionName = "0.1.0-v25.64"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

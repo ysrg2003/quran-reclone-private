@@ -10,6 +10,9 @@ private val silentAlifMarker = '۟'
 // recognizer update (measured on the JVM: ~96 ms per stable update, mostly here). Results are memoized per input string.
 private val WS_RE = Regex("\\s+")
 private val SILENT_LETTER_RE = Regex("\\p{L}$silentAlifMarker")
+/** v25.64: dagger alif followed by a bare (unvowelled) waw is the rasm of a pronounced alif (ٱلصَّلَٰوةَ = الصلاة). A waw with a vowel (ٱلسَّمَٰوَٰتِ, ٱلۡعَدَٰوَةَ) is a real waw and is not touched. */
+private val DAGGER_BARE_WAW_RE = Regex("\u0670\\p{M}*\u0648(?!\\p{M})")
+private fun String.daggerWawToAlif(): String = replace(DAGGER_BARE_WAW_RE, "ا")
 private val SILENT_WAW_RE = Regex("وْ(?=ل)")
 private val SILENT_ALIF_END_RE = Regex("اْ$")
 private class Memo<V>(private val limit: Int = 60000) {
@@ -37,6 +40,7 @@ private fun removeSilentMarkedLetters(value: String): String = removeSilentMemo.
 
 private fun removeSilentMarkedLettersRaw(value: String): String =
     Normalizer.normalize(value, Normalizer.Form.NFC)
+        .daggerWawToAlif()
         // Word uses the small high dotless head of khah (U+06E1) for sukun;
         // the legacy audio source may use the round-zero marker (U+06DF).
         .replace(SILENT_LETTER_RE, "")
@@ -149,7 +153,7 @@ private fun foldSpellingRaw(value: String): String = value
 fun writtenSpellingForms(wordText: String): Set<String> = writtenFormsMemo.get(wordText) { writtenSpellingFormsRaw(wordText) }
 
 private fun writtenSpellingFormsRaw(wordText: String): Set<String> {
-    val nfc = Normalizer.normalize(wordText, Normalizer.Form.NFC)
+    val nfc = Normalizer.normalize(wordText, Normalizer.Form.NFC).daggerWawToAlif()
     val dropped = foldSpelling(nfc.replace(smallAlif.toString(), "").replace(arabicMarks, ""))
     val written = foldSpelling(nfc.replace(smallAlif, 'ا').replace(arabicMarks, ""))
     // A drawn (dagger) alif is a pronounced long vowel: dropping it stays an

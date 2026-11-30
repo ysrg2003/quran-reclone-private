@@ -26,6 +26,12 @@ class OnlineSpeechSession(
     private var segmentLetterMode = false
     private var lastLetter: MuqattaatLetter? = null
     private val spelling = LetterSpelling()
+    private val segmentLetters = mutableListOf<MuqattaatLetter>()
+    private val cancelRunnable = Runnable {
+        runCatching { recognizer.cancel() }
+        restartScheduled = false
+        scheduleRestart(LETTER_RESTART_DELAY_MS)
+    }
     override fun setLetterProvider(provider: (() -> List<MuqattaatLetter>?)?) { letterProvider = provider }
     private val restartRunnable = Runnable {
         restartScheduled = false
@@ -140,7 +146,7 @@ class OnlineSpeechSession(
             scheduleRestart(LETTER_RESTART_DELAY_MS)
             return true
         }
-        return when (val d = LetterByLetter.decide(remaining, lastLetter, text)) {
+        return when (val d = LetterByLetter.decideSeq(remaining, (listOfNotNull(lastLetter) + segmentLetters), text)) {
             is LetterByLetter.Decision.Accept -> {
                 val names = d.letters.joinToString(" ") { it.shortName }
                 val phrase = spelling.add(remaining, d.letters)
@@ -149,11 +155,12 @@ class OnlineSpeechSession(
                 currentPartialText = ""
                 lastEmittedCombinedText = committedText
                 lastLetter = d.letters.last()
+                segmentLetters.addAll(d.letters)
                 onUpdate(RecognitionUpdate.Text(value = committedText, timestamps = FloatArray(0), isFinal = true, segmentCompleted = true, providerText = phrase, endOfUtterance = d.letters.size >= remaining.size))
-                // Stop listening right away, even if the letter is still being stretched; the next segment is for the next letter.
-                runCatching { recognizer.cancel() }
-                restartScheduled = false
-                scheduleRestart(LETTER_RESTART_DELAY_MS)
+                // Stop listening as soon as the word's letters are all heard. While letters remain, wait a very short grace
+                // (letters spoken back to back arrive in the same segment), then cancel and restart at once for the next letter.
+                mainHandler.removeCallbacks(cancelRunnable)
+                if (d.letters.size >= remaining.size) cancelRunnable.run() else mainHandler.postDelayed(cancelRunnable, LETTER_GRACE_MS)
                 true
             }
             // A partial that is not the expected letter is not shown; the final result is judged as heard (so a wrong letter is an error).
@@ -176,6 +183,7 @@ class OnlineSpeechSession(
         if (!active.getAndSet(false)) return
         restartScheduled = false
         mainHandler.removeCallbacks(restartRunnable)
+        mainHandler.removeCallbacks(cancelRunnable)
         if (currentPartialText.isNotBlank()) {
             onUpdate(
                 RecognitionUpdate.Text(
@@ -196,6 +204,8 @@ class OnlineSpeechSession(
 
     private fun startPlatformListening() {
         if (!active.get()) return
+        mainHandler.removeCallbacks(cancelRunnable)
+        segmentLetters.clear()
         segmentLetterMode = letterProvider?.invoke() != null
         if (segmentLetterMode) LetterLog.add("listen (letter mode)")
         runCatching { recognizer.startListening(intent) }
@@ -217,7 +227,8 @@ class OnlineSpeechSession(
 
     companion object {
         private const val RESTART_DELAY_MS = 280L
-        private const val LETTER_RESTART_DELAY_MS = 120L
+        private const val LETTER_RESTART_DELAY_MS = 20L
+        private const val LETTER_GRACE_MS = 140L
         private const val MINIMUM_SPEECH_MS = 350L
         private const val POSSIBLY_COMPLETE_SILENCE_MS = 2_000L
         private const val FINAL_SILENCE_MS = 2_400L
