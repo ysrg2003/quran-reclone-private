@@ -12,9 +12,9 @@ android {
         applicationId = "com.example.quranoffline"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
+        versionCode = 6
         manifestPlaceholders["appLabel"] = System.getenv("RECLONE_APP_LABEL") ?: "Quran Memorization Online"
-        versionName = "0.1.0-v25.60-v06-tafsir2"
+        versionName = "0.1.0-v25.60-v06-tafsir3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -102,4 +102,5 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
 }

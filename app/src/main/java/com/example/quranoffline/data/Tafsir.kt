@@ -65,6 +65,7 @@ object Tafsir {
      */
     fun rows(pageAyahs: List<Pair<Int, Int>>, results: Map<String, TafsirResult?>): List<TafsirRow> {
         val shownBy = HashMap<String, String>() // member key -> key of the page ayah that shows the text
+        val textOwner = HashMap<String, String>() // text -> first page ayah that shows it
         val out = ArrayList<TafsirRow>()
         for ((s, a) in pageAyahs) {
             val key = "$s:$a"
@@ -76,6 +77,9 @@ object Tafsir {
                 is TafsirResult.Absent -> out.add(TafsirRow.Missing(s, a))
                 is TafsirResult.Found -> {
                     if (key !in r.verses) { out.add(TafsirRow.Missing(s, a)); continue } // the API's group does not list this ayah: do not claim coverage
+                    val dup = textOwner[r.text]
+                    if (dup != null) { out.add(TafsirRow.Member(s, a, dup)); continue } // same group text already shown above
+                    textOwner[r.text] = key
                     val onPage = pageAyahs.map { "${it.first}:${it.second}" }.toSet()
                     val others = r.verses.filter { it != key && it in onPage }
                     others.forEach { shownBy[it] = key }
@@ -86,7 +90,50 @@ object Tafsir {
         return out
     }
 
-    fun url(book: Int, surah: Int, ayah: Int) = "https://api.quran.com/api/v4/tafsirs/$book/by_ayah/$surah:$ayah"
+    /** Overridable in tests (local server). */
+    @Volatile var baseUrl = "https://api.quran.com/api/v4"
+    fun url(book: Int, surah: Int, ayah: Int) = "$baseUrl/tafsirs/$book/by_ayah/$surah:$ayah"
+    fun chapterUrl(book: Int, surah: Int) = "$baseUrl/tafsirs/$book/by_chapter/$surah?per_page=300"
+
+    /** One request for a whole surah. Entries with text become per-ayah cache files (verses = that ayah only; group members are resolved by [downloadSurah] with single-ayah requests). Returns entries written, or -1 on failure. */
+    fun fetchChapter(dir: File, book: Int, surah: Int): Int {
+        val c = URI(chapterUrl(book, surah)).toURL().openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 8000; c.readTimeout = 20000; c.setRequestProperty("Accept", "application/json")
+            if (c.responseCode != 200) return -1
+            val arr = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONArray("tafsirs")
+            dir.mkdirs(); var n = 0
+            for (i in 0 until arr.length()) {
+                val e = arr.getJSONObject(i); val key = e.getString("verse_key"); val text = e.optString("text", "")
+                if (cleanHtml(text).isBlank()) continue
+                val a = key.substringAfter(':').toInt()
+                val f = File(dir, "t${book}_${surah}_$a.json")
+                if (f.isFile) continue
+                f.writeText(JSONObject().put("tafsir", JSONObject().put("verses", JSONObject().put(key, JSONObject())).put("text", text)).toString()); n++
+            }
+            File(dir, "c${book}_$surah.done").writeText("1"); n
+        } catch (e: Exception) { -1 } finally { c.disconnect() }
+    }
+
+    /** Download one surah: chapter request first (once), then single-ayah requests only for ayahs the chapter list did not give text for. Returns a status message; [requests] counts HTTP calls. */
+    fun downloadSurah(dir: File, book: Int, surah: Int, ayahCount: Int, cancelled: () -> Boolean, networkOk: () -> Boolean, progress: (Int) -> Unit, requests: java.util.concurrent.atomic.AtomicInteger? = null): String {
+        fun have() = (1..ayahCount).count { File(dir, "t${book}_${surah}_$it.json").isFile }
+        if (!File(dir, "c${book}_$surah.done").isFile) {
+            if (!networkOk()) return "NO_NET"
+            requests?.incrementAndGet()
+            if (fetchChapter(dir, book, surah) < 0) return "FAILED"
+            progress(have())
+        }
+        for (a in 1..ayahCount) {
+            if (cancelled()) return "PAUSED"
+            if (File(dir, "t${book}_${surah}_$a.json").isFile) continue
+            if (!networkOk()) return "NO_NET"
+            requests?.incrementAndGet()
+            if (fetch(dir, book, surah, a) is TafsirResult.Failed) return "FAILED"
+            progress(have())
+        }
+        return "DONE"
+    }
 
     /** Disk cache (Found and Absent only, never a failure). Blocking: call off the main thread. */
     fun fetch(cacheDir: File?, book: Int, surah: Int, ayah: Int): TafsirResult {

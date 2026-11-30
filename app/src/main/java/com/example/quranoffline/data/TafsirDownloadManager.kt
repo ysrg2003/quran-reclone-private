@@ -24,7 +24,7 @@ class TafsirDownloadManager private constructor(private val context: Context) {
     val dir: File get() = File(context.filesDir, "tafsir")
     fun key(book: Int, surah: Int) = book * 1000 + surah
     private fun set(k: Int, s: JobState) { _jobs.value = _jobs.value + (k to s) }
-    private fun files(book: Int, surah: Int): List<File> = dir.listFiles { f -> f.name.startsWith("t${book}_${surah}_") }?.toList().orEmpty()
+    private fun files(book: Int, surah: Int): List<File> = dir.listFiles { f -> f.name.startsWith("t${book}_${surah}_") || f.name == "c${book}_$surah.done" }?.toList().orEmpty()
 
     fun countsBySurah(book: Int): IntArray {
         val out = IntArray(115)
@@ -37,26 +37,24 @@ class TafsirDownloadManager private constructor(private val context: Context) {
         val k = key(book, surah)
         if (_jobs.value[k]?.running == true) return
         cancel[k] = false
-        set(k, JobState(true, files(book, surah).size, ayahCount, "في الانتظار"))
+        set(k, JobState(true, files(book, surah).count { it.name.startsWith("t") }, ayahCount, "في الانتظار"))
         pool.execute {
             val audio = AudioDownloadManager.get(context)
-            var msg = "اكتمل التنزيل"
-            try {
-                for (a in 1..ayahCount) {
-                    if (cancel[k] == true) { msg = "موقوف مؤقتًا، يمكن المتابعة"; break }
-                    if (File(dir, "t${book}_${surah}_$a.json").isFile) continue
-                    if (!audio.networkAllowed()) { msg = if (audio.wifiOnly) "بانتظار Wi-Fi (إعداد Wi-Fi فقط). يمكن المتابعة" else "لا يوجد اتصال. يمكن المتابعة"; break }
-                    set(k, JobState(true, files(book, surah).size, ayahCount, "جارٍ التنزيل"))
-                    if (Tafsir.fetch(dir, book, surah, a) is TafsirResult.Failed) { msg = "تعذّر التنزيل (الشبكة أو الخادم). يمكن المتابعة"; break }
-                }
-            } catch (e: Throwable) { msg = "خطأ غير متوقع: ${e.message ?: e.javaClass.simpleName}" }
-            set(k, JobState(false, files(book, surah).size, ayahCount, msg))
+            val r = try { Tafsir.downloadSurah(dir, book, surah, ayahCount, { cancel[k] == true }, audio::networkAllowed, { set(k, JobState(true, it, ayahCount, "جارٍ التنزيل")) }) } catch (e: Throwable) { "ERR:${e.message ?: e.javaClass.simpleName}" }
+            val msg = when {
+                r == "DONE" -> "اكتمل التنزيل"
+                r == "PAUSED" -> "موقوف مؤقتًا، يمكن المتابعة"
+                r == "NO_NET" -> if (audio.wifiOnly) "بانتظار Wi-Fi (إعداد Wi-Fi فقط). يمكن المتابعة" else "لا يوجد اتصال. يمكن المتابعة"
+                r == "FAILED" -> "تعذّر التنزيل (الشبكة أو الخادم). يمكن المتابعة"
+                else -> "خطأ غير متوقع: ${r.removePrefix("ERR:")}"
+            }
+            set(k, JobState(false, files(book, surah).count { it.name.startsWith("t") }, ayahCount, msg))
             _revision.value++
         }
     }
     fun pause(book: Int, surah: Int) { cancel[key(book, surah)] = true }
     fun delete(book: Int, surah: Int) { val k = key(book, surah); cancel[k] = true; files(book, surah).forEach { it.delete() }; set(k, JobState()); _revision.value++ }
-    fun deleteBook(book: Int) { for (s in 1..114) cancel[key(book, s)] = true; dir.listFiles { f -> f.name.startsWith("t${book}_") }?.forEach { it.delete() }; _jobs.value = _jobs.value.filterKeys { it / 1000 != book }; _revision.value++ }
+    fun deleteBook(book: Int) { for (s in 1..114) cancel[key(book, s)] = true; dir.listFiles { f -> f.name.startsWith("t${book}_") || f.name.startsWith("c${book}_") }?.forEach { it.delete() }; _jobs.value = _jobs.value.filterKeys { it / 1000 != book }; _revision.value++ }
 
     companion object {
         @Volatile private var inst: TafsirDownloadManager? = null
