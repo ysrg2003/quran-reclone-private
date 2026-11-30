@@ -1778,11 +1778,44 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 goalStore.current(),
                 state.value.correctionSettings,
                 checkpoint = state.value.checkpoint,
-                correctedErrors = state.value.correctedErrors,
+                correctedErrors = correctedErrorStore.list(),
+                saveMarks = saveMarkStore.list(),
             )
             state.value = state.value.copy(notice = "تم تصدير النسخة الاحتياطية وإعدادات التصحيح إلى الملف الذي اخترته.")
         }
         catch (error: Throwable) { state.value = state.value.copy(notice = "تعذر تصدير النسخة الاحتياطية: ${error.message ?: "خطأ غير معروف"}") }
+    }
+
+    /** v25.57: restore adds what is missing (matched by id); nothing in the app is deleted. */
+    fun restoreBackup(uri: android.net.Uri) {
+        viewModelScope.launch {
+            try {
+                val r = withContext(Dispatchers.IO) {
+                    val data = LocalBackup.read(getApplication(), uri)
+                    val haveS = store.list().map { it.id }.toSet()
+                    var addedS = 0
+                    data.sessions.filter { it.id !in haveS }.forEach { store.append(it); addedS++ }
+                    val haveM = saveMarkStore.list()
+                    val ids = haveM.map { it.id }.toSet()
+                    val newM = data.marks.filter { it.id !in ids }
+                    if (newM.isNotEmpty()) saveMarkStore.save((haveM + newM).sortedByDescending { it.updatedAt })
+                    val haveE = correctedErrorStore.list().map { it.id }.toSet()
+                    val newE = data.errors.filter { it.id !in haveE }
+                    correctedErrorStore.appendAll(newE)
+                    data.goalTarget?.let { goalStore.setTarget(it) }
+                    data.settings?.let { correctionSettingsStore.save(it) }
+                    data.checkpoint?.let { cp -> if (memorizationProgressStore.read() == null) memorizationProgressStore.save(cp) }
+                    Triple(addedS, newM.size, newE.size)
+                }
+                state.value = state.value.copy(
+                    sessions = store.list(), saveMarks = saveMarkStore.list(), correctedErrors = correctedErrorStore.list(),
+                    correctionSettings = correctionSettingsStore.current(),
+                    notice = "تمت الاستعادة: ${r.first} جلسة، ${r.second} علامة، ${r.third} كلمة مصححة أُضيفت.",
+                )
+            } catch (error: Throwable) {
+                state.value = state.value.copy(notice = "تعذرت الاستعادة: ${error.message ?: "خطأ غير معروف"}")
+            }
+        }
     }
 
     fun clearSessions() { store.clear(); state.value = state.value.copy(sessions = emptyList(), notice = "حُذف سجل الجلسات المحلي.") }

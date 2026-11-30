@@ -63,3 +63,11 @@ class LocalSaveMarkStore(context: Context) {
     fun list(): List<SaveMark> = SaveMarkLogic.decode(prefs.getString("marks", null))
     fun save(marks: List<SaveMark>) { prefs.edit().putString("marks", SaveMarkLogic.encode(marks)).apply() }
 }
+
+/** v25.57: how many history rows the lists show at first (the history itself keeps every record). Default 4. */
+object HistoryRowsPref {
+    const val DEFAULT = 4
+    private fun p(c: Context) = c.getSharedPreferences("history_view", Context.MODE_PRIVATE)
+    fun get(c: Context): Int = p(c).getInt("rows", DEFAULT).coerceIn(1, 100)
+    fun set(c: Context, n: Int) { p(c).edit().putInt("rows", n.coerceIn(1, 100)).apply() }
+}

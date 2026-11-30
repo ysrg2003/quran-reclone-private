@@ -24,10 +24,10 @@ import java.util.Calendar
  */
 object KhatmaReminders {
     // v25.56: new channel id with the default notification sound set EXPLICITLY (a channel keeps the sound it was created with; the old id may have been created silent).
-    private const val CHANNEL_PREFIX = "khatma_reminders_sound_"
+    private const val CHANNEL_PREFIX = "khatma_reminders_s57_"
     private const val OLD_SYSTEM_PREFIX = "khatma_reminders_system_"
     // v24.6: the reminder uses the phone own notification sound, so the duff channels are retired.
-    private val LEGACY_CHANNELS = listOf("khatma_reminders_v3") + (1..4).map { "khatma_reminders_duff_$it" } + (1..4).map { "khatma_reminders_system_$it" }
+    private val LEGACY_CHANNELS = listOf("khatma_reminders_v3") + (1..4).map { "khatma_reminders_duff_$it" } + (1..4).map { "khatma_reminders_system_$it" } + (1..4).map { "khatma_reminders_sound_$it" }
 
     /** Number of duff hits in the reminder sound (1..4, default 2). One sound file and one channel per count: a channel's sound cannot change after creation. */
     fun duffHits(context: Context): Int =
@@ -58,6 +58,7 @@ object KhatmaReminders {
     fun status(context: Context, s: KhatmaState): String {
         val parts = ArrayList<String>()
         parts += if (notificationsAllowed(context)) "الإشعارات: مسموحة" else "الإشعارات: مغلقة (فعّلها من إعدادات التطبيق)"
+        parts += channelInfo(context)
         parts += if (canUseExact(context)) "المنبه: دقيق" else "المنبه: غير دقيق (قد يتأخر)"
         parts += if (s.reminderOn) "التذكير: مفعّل ${"%02d".format(s.reminderHour)}:${"%02d".format(s.reminderMinute)}" else "التذكير: متوقف"
         return parts.joinToString(" • ")
@@ -95,6 +96,22 @@ object KhatmaReminders {
         arm(context, System.currentTimeMillis() + s.repeatMinutes * 60_000L, pending(context, s.kind, nextRepeatNo))
     }
 
+    /** The phone's own notification sound; if none is set (or it cannot be resolved), the bundled frame-drum hit so the reminder is never silent. */
+    private fun soundUri(context: Context, hits: Int): android.net.Uri {
+        val actual = runCatching { android.media.RingtoneManager.getActualDefaultRingtoneUri(context, android.media.RingtoneManager.TYPE_NOTIFICATION) }.getOrNull()
+        val usable = actual?.takeIf { u -> runCatching { android.media.RingtoneManager.getRingtone(context, u)?.getTitle(context) != null }.getOrDefault(false) }
+        return usable ?: android.net.Uri.parse("android.resource://" + context.packageName + "/" + soundRes(hits))
+    }
+
+    /** What the phone really has for the reminder channel (shown in the Khatmas status line so a silent channel is visible). */
+    fun channelInfo(context: Context): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return "قناة: -"
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val ch = nm.getNotificationChannel(channelId(duffHits(context))) ?: return "القناة: لم تُنشأ بعد"
+        val imp = if (ch.importance >= NotificationManager.IMPORTANCE_DEFAULT) "مهمة" else "منخفضة/صامتة"
+        return "القناة: $imp، الصوت: " + (if (ch.sound == null) "لا يوجد" else "موجود")
+    }
+
     private fun ensureChannel(context: Context): String {
         val hits = duffHits(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -102,7 +119,7 @@ object KhatmaReminders {
         val ch = NotificationChannel(channelId(hits), "تذكير الختمة", NotificationManager.IMPORTANCE_HIGH).apply {
             enableVibration(true)
             setSound(
-                android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION),
+                soundUri(context, hits),
                 android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
             )
         }
@@ -110,6 +127,14 @@ object KhatmaReminders {
         // Only the channel for the chosen hit count stays; the old v3 channel and the other counts are removed.
         (LEGACY_CHANNELS + (1..4).filter { it != hits }.map(::channelId)).forEach { id -> if (nm.getNotificationChannel(id) != null) nm.deleteNotificationChannel(id) }
         return channelId(hits)
+    }
+
+    private fun playDirect(context: Context) {
+        runCatching {
+            val rt = android.media.RingtoneManager.getRingtone(context, soundUri(context, duffHits(context)))
+            rt.audioAttributes = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
+            rt.play()
+        }
     }
 
     /** Returns false when the notification could not be shown (permission denied or channel blocked). */
@@ -126,10 +151,19 @@ object KhatmaReminders {
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle("تذكير الختمة").setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setSound(android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION))
+            .setSound(soundUri(context, duffHits(context)))
+            .setDefaults(NotificationCompat.DEFAULT_SOUND or NotificationCompat.DEFAULT_VIBRATE)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER).setOnlyAlertOnce(false).setSilent(false)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(open).setAutoCancel(true).build()
         if (!notificationsAllowed(context)) return false
-        return runCatching { NotificationManagerCompat.from(context).notify(7200 + s.kind.ordinal, n) }.isSuccess
+        val posted = runCatching { NotificationManagerCompat.from(context).notify(7200 + s.kind.ordinal, n) }.isSuccess
+        // Safety net: if the user (or the phone) left the channel without a sound or at low importance, the system stays silent, so play the sound ourselves.
+        if (posted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val ch = (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).getNotificationChannel(channel)
+            if (ch == null || ch.sound == null || ch.importance < NotificationManager.IMPORTANCE_DEFAULT) playDirect(context)
+        }
+        return posted
     }
 }
 

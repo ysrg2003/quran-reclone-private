@@ -14,9 +14,10 @@ object LocalBackup {
         correctionSettings: CorrectionSettings = CorrectionSettings.DEFAULTS,
         checkpoint: MemorizationCheckpoint? = null,
         correctedErrors: List<CorrectedRecitationError> = emptyList(),
+        saveMarks: List<SaveMark> = emptyList(),
     ) {
         val payload = JSONObject().apply {
-            put("format", "quran-online-backup-v4")
+            put("format", "quran-online-backup-v5")
             put("createdAt", System.currentTimeMillis())
             put("goal", JSONObject().apply {
                 put("targetAyahs", goal.targetAyahs)
@@ -66,6 +67,15 @@ object LocalBackup {
                     })
                 }
             })
+            // v25.57: hifz and reading history records (append-only list) are part of the backup.
+            put("saveMarks", JSONArray().apply {
+                saveMarks.forEach { m ->
+                    put(JSONObject().apply {
+                        put("id", m.id); put("kind", m.kind.name); put("surah", m.surah); put("ayah", m.ayah)
+                        put("page", m.page); put("wordIndex", m.wordIndex); put("startedAt", m.startedAt); put("updatedAt", m.updatedAt)
+                    })
+                }
+            })
             put("sessions", JSONArray().apply {
                 sessions.forEach { session ->
                     put(JSONObject().apply {
@@ -93,5 +103,59 @@ object LocalBackup {
         context.contentResolver.openOutputStream(uri)?.use { output ->
             output.write(payload.toString(2).toByteArray(Charsets.UTF_8))
         } ?: error("تعذر فتح ملف النسخ الاحتياطي")
+    }
+
+    data class Restored(
+        val sessions: List<SessionSummary>,
+        val marks: List<SaveMark>,
+        val errors: List<CorrectedRecitationError>,
+        val goalTarget: Int?,
+        val checkpoint: MemorizationCheckpoint?,
+        val settings: CorrectionSettings?,
+    )
+
+    fun read(context: Context, uri: Uri): Restored {
+        val text = context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) } ?: error("تعذر فتح ملف النسخة")
+        return parse(text)
+    }
+
+    fun parse(text: String): Restored {
+        val root = JSONObject(text)
+        require(root.optString("format").startsWith("quran-online-backup")) { "ليس ملف نسخة احتياطية لهذا التطبيق" }
+        fun arr(name: String): List<JSONObject> = root.optJSONArray(name)?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
+        val sessions = arr("sessions").mapNotNull { SessionSummaryCodec.decode(it.toString()) }
+        val marks = arr("saveMarks").mapNotNull { o ->
+            runCatching { SaveMark(o.getString("id"), SaveMarkKind.valueOf(o.getString("kind")), o.getInt("surah"), o.getInt("ayah"), o.optInt("page"), o.optInt("wordIndex"), o.optLong("startedAt"), o.optLong("updatedAt")) }.getOrNull()
+        }
+        val errors = arr("correctedErrors").mapNotNull { o ->
+            runCatching {
+                CorrectedRecitationError(
+                    o.getString("id"), o.getInt("surah"), o.getInt("ayah"), o.getInt("localWordIndex"), o.getString("expected"),
+                    if (o.isNull("observed")) null else o.optString("observed"),
+                    if (o.isNull("correctedWith")) null else o.optString("correctedWith"),
+                    CorrectionKind.valueOf(o.getString("kind")), o.getLong("correctedAt"),
+                )
+            }.getOrNull()
+        }
+        val goal = root.optJSONObject("goal")?.optInt("targetAyahs")?.takeIf { it > 0 }
+        val cp = root.optJSONObject("checkpoint")?.let { c ->
+            runCatching { MemorizationCheckpoint(c.getInt("surah"), c.getInt("ayah"), c.optInt("wordIndex"), c.optBoolean("includeOpeningBasmala"), c.optLong("updatedAt")) }.getOrNull()
+        }
+        val settings = root.optJSONObject("correctionSettings")?.let { c ->
+            runCatching {
+                val d = CorrectionSettings.DEFAULTS
+                CorrectionSettings(
+                    c.optBoolean("automaticCorrectionEnabled", d.automaticCorrectionEnabled), c.optBoolean("correctWrongWords", d.correctWrongWords),
+                    c.optBoolean("correctSkippedWords", d.correctSkippedWords), c.optBoolean("correctAyahJumps", d.correctAyahJumps),
+                    c.optBoolean("automaticPreviousAyah", d.automaticPreviousAyah), c.optBoolean("listenForOpeningBasmala", d.listenForOpeningBasmala),
+                    c.optInt("wholeAyahAfterConsecutiveErrors", d.wholeAyahAfterConsecutiveErrors), c.optBoolean("playFirstErrorBeforeWholeAyah", d.playFirstErrorBeforeWholeAyah),
+                    c.optInt("wordRepeatCount", d.wordRepeatCount), c.optInt("wholeAyahRepeatCount", d.wholeAyahRepeatCount),
+                    c.optInt("pauseBetweenPartsMs", d.pauseBetweenPartsMs), c.optInt("clipPaddingBeforeMs", d.clipPaddingBeforeMs), c.optInt("clipPaddingAfterMs", d.clipPaddingAfterMs),
+                    ResumePosition.valueOf(c.optString("resumePosition", d.resumePosition.name)), c.optDouble("mushafTextScale", d.mushafTextScale.toDouble()).toFloat(),
+                    d.selectionCircleDp,
+                ).normalized()
+            }.getOrNull()
+        }
+        return Restored(sessions, marks, errors, goal, cp, settings)
     }
 }

@@ -81,7 +81,7 @@ object CorrectedRecitationErrorCodec {
 class LocalRecitationErrorStore(context: Context) {
     private val preferences = context.getSharedPreferences("recitation_error_history", Context.MODE_PRIVATE)
     private val key = "corrected_errors"
-    private val maxEntries = 500
+    private val maxEntries = 20000
 
     fun list(): List<CorrectedRecitationError> = CorrectedRecitationErrorCodec.decode(preferences.getString(key, null))
         .sortedByDescending { it.correctedAt }

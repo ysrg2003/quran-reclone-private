@@ -12,12 +12,14 @@ class ReminderSoundTest {
     @Test fun channelSetsDefaultNotificationSoundExplicitly() {
         val ch = s.substring(s.indexOf("NotificationChannel(channelId(hits)"), s.indexOf("nm.createNotificationChannel(ch)"))
         assertTrue(ch.contains("setSound("))
-        assertTrue(ch.contains("TYPE_NOTIFICATION"))
+        assertTrue(s.contains("TYPE_NOTIFICATION"))
+        assertTrue(ch.contains("soundUri("))
+        assertTrue(s.contains("setDefaults("))
         assertTrue(ch.contains("IMPORTANCE_HIGH"))
     }
 
     @Test fun oldSilentCapableChannelsAreDeleted() {
-        assertTrue(s.contains("khatma_reminders_sound_"))
+        assertTrue(s.contains("khatma_reminders_s57_"))
         assertTrue(s.contains("khatma_reminders_system_"))
         assertFalse(s.contains("CHANNEL_PREFIX = \"khatma_reminders_system_\""))
     }

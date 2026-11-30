@@ -144,6 +144,10 @@ class MainActivity : ComponentActivity() {
         uri?.let(quranViewModel::exportBackup)
     }
 
+    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(quranViewModel::restoreBackup)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.decorView.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
@@ -159,6 +163,7 @@ class MainActivity : ComponentActivity() {
                         microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
                     },
                     onExportBackup = { createBackup.launch("quran-online-backup.json") },
+                    onRestoreBackup = { openBackup.launch(arrayOf("application/json", "text/plain", "application/octet-stream", "*/*")) },
                     onExportReport = { scope, fmt ->
                         quranViewModel.exportReport(fmt, scope) { file, mime ->
                             val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.exports", file)
@@ -187,6 +192,7 @@ private fun QuranOfflineApp(
     viewModel: QuranViewModel,
     onRequestMicrophone: () -> Unit,
     onExportBackup: () -> Unit,
+    onRestoreBackup: () -> Unit = {},
     onExportReport: (String, String) -> Unit = { _, _ -> },
 ) {
     val state = viewModel.uiState.value
@@ -321,6 +327,7 @@ private fun QuranOfflineApp(
                 onClear = viewModel::clearSessions,
                 onClearErrors = viewModel::clearCorrectedErrors,
                 onExport = onExportBackup,
+                onRestore = onRestoreBackup,
                 onExportReport = onExportReport,
                 onOpenSession = { id -> viewModel.openSession(id); tab = 4 },
                 onOpenMark = { id -> viewModel.openSaveMark(id); tab = 4 },
@@ -1175,12 +1182,16 @@ private fun HistoryScreen(
     onClear: () -> Unit,
     onClearErrors: () -> Unit,
     onExport: () -> Unit,
+    onRestore: () -> Unit = {},
     onExportReport: (String, String) -> Unit = { _, _ -> },
     onOpenSession: (String) -> Unit,
     onOpenMark: (String) -> Unit = {},
     onErrorLogToggle: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val ctxH = LocalContext.current
+    var rowsN by remember { mutableStateOf(com.example.quranoffline.data.HistoryRowsPref.get(ctxH)) }
+    var sessionsAll by remember { mutableStateOf(false) }
     androidx.compose.foundation.lazy.LazyColumn(modifier.fillMaxSize().background(Color(0xFFF7F8F4)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
         Column(Modifier.fillMaxWidth()) {
@@ -1191,12 +1202,14 @@ private fun HistoryScreen(
             }
             OutlinedButton(onClick = onExport) { Text("نسخة احتياطية") }
             Spacer(Modifier.width(6.dp))
+            OutlinedButton(onClick = onRestore) { Text("استعادة") }
+            Spacer(Modifier.width(6.dp))
             var reportMenu by remember { mutableStateOf(false) }
             Box {
                 OutlinedButton(onClick = { reportMenu = true }) { Text("تقرير") }
                 DropdownMenu(expanded = reportMenu, onDismissRequest = { reportMenu = false }) {
                     // v25.56 (user 38706407): separate exports: tasmee/memorization, all reading records, corrected words.
-                    listOf("hifz" to "الحفظ والتسميع", "read" to "القراءة", "errors" to "الكلمات المصححة").forEach { (scope, title) ->
+                    listOf("all" to "السجل الكامل (كل شيء)", "hifz" to "الحفظ والتسميع", "read" to "القراءة", "errors" to "الكلمات المصححة").forEach { (scope, title) ->
                         listOf("xlsx" to "Excel", "docx" to "Word", "pdf" to "PDF").forEach { (f, t) ->
                             DropdownMenuItem(text = { Text("$title - $t") }, onClick = { reportMenu = false; onExportReport(scope, f) })
                         }
@@ -1208,9 +1221,16 @@ private fun HistoryScreen(
                 IconButton(onClick = onClear) { Icon(Icons.Default.Refresh, contentDescription = "حذف السجل") }
             }
         }
-        SaveMarksCard("علامات الحفظ والتسميع", com.example.quranoffline.data.SaveMarkLogic.forKind(state.saveMarks, com.example.quranoffline.data.SaveMarkKind.HIFZ), onOpenMark)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("عدد السجلات الظاهرة في القائمة: $rowsN (السجل نفسه يحفظ الكل)", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { rowsN = (rowsN - 1).coerceAtLeast(1); com.example.quranoffline.data.HistoryRowsPref.set(ctxH, rowsN) }) { Text("-") }
+            Spacer(Modifier.width(4.dp))
+            OutlinedButton(onClick = { rowsN = (rowsN + 1).coerceAtMost(100); com.example.quranoffline.data.HistoryRowsPref.set(ctxH, rowsN) }) { Text("+") }
+        }
         Spacer(Modifier.height(8.dp))
-        SaveMarksCard("علامات القراءة والاستماع", com.example.quranoffline.data.SaveMarkLogic.forKind(state.saveMarks, com.example.quranoffline.data.SaveMarkKind.READ), onOpenMark)
+        SaveMarksCard("علامات الحفظ والتسميع", com.example.quranoffline.data.SaveMarkLogic.forKind(state.saveMarks, com.example.quranoffline.data.SaveMarkKind.HIFZ), onOpenMark, rowsN)
+        Spacer(Modifier.height(8.dp))
+        SaveMarksCard("علامات القراءة والاستماع", com.example.quranoffline.data.SaveMarkLogic.forKind(state.saveMarks, com.example.quranoffline.data.SaveMarkKind.READ), onOpenMark, rowsN)
         Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text("تسجيل أخطاء التسميع", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
@@ -1251,7 +1271,7 @@ private fun HistoryScreen(
             } }
         } else {
             run {
-                items(state.sessions, key = { it.id }) { session ->
+                items(if (sessionsAll) state.sessions else state.sessions.take(rowsN), key = { it.id }) { session ->
                     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(session.label, fontWeight = FontWeight.SemiBold)
@@ -1266,6 +1286,7 @@ private fun HistoryScreen(
                         }
                     }
                 }
+                if (state.sessions.size > rowsN) item { TextButton(onClick = { sessionsAll = !sessionsAll }) { Text(if (sessionsAll) "إخفاء" else "عرض الكل (${state.sessions.size})") } }
             }
         }
     }
@@ -2078,19 +2099,19 @@ internal fun MuqattaatOpeningCard(
 
 
 @Composable
-private fun SaveMarksCard(title: String, marks: List<com.example.quranoffline.data.SaveMark>, onOpen: (String) -> Unit) {
+private fun SaveMarksCard(title: String, marks: List<com.example.quranoffline.data.SaveMark>, onOpen: (String) -> Unit, visibleRows: Int = 4) {
     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, fontWeight = FontWeight.Bold)
             if (marks.isEmpty()) Text("لا توجد علامات بعد؛ تُحفظ تلقائياً.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF66736C))
             // v25.56: the history keeps every save, newest first; 5 are shown, the rest on request.
             var showAll by remember { mutableStateOf(false) }
-            (if (showAll) marks else marks.take(5)).forEach { m ->
+            (if (showAll) marks else marks.take(visibleRows)).forEach { m ->
                 OutlinedButton(onClick = { onOpen(m.id) }, modifier = Modifier.fillMaxWidth()) {
                     Text("السورة ${m.surah} • الآية ${m.ayah} • ص ${m.page} • ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(m.updatedAt))}", style = MaterialTheme.typography.bodySmall)
                 }
             }
-            if (marks.size > 5) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "إخفاء" else "عرض الكل (${marks.size})") }
+            if (marks.size > visibleRows) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "إخفاء" else "عرض الكل (${marks.size})") }
         }
     }
 }

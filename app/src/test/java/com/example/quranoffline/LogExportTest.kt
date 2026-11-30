@@ -83,4 +83,10 @@ class ScopedExportTest {
         val t = LogExport.scopedTables("errors", sessions, marks, emptyList(), name)
         org.junit.Assert.assertEquals(1, t.size); org.junit.Assert.assertEquals(0, t[0].rows.size)
     }
+
+    @org.junit.Test fun allExportHasEveryKind() {
+        val t = LogExport.scopedTables("all", sessions, marks, emptyList(), name)
+        org.junit.Assert.assertEquals(5, t.size)
+        org.junit.Assert.assertEquals(2, t.sumOf { if (it.title.startsWith("علامات")) it.rows.size else 0 })
+    }
 }
