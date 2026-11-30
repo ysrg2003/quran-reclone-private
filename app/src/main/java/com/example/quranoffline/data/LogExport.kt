@@ -28,6 +28,24 @@ object LogExport {
         errorsTable(errors, surahName).let { it.copy(title = "الأخطاء (${it.rows.size})") },
     )
 
+    /** v25.56: sessions are tasmee (label starts with "جلسة تسميع") or reading references (everything else, "مرجع قراءة ..."). */
+    fun isHifzSession(s: SessionSummary) = s.label.startsWith("جلسة تسميع")
+
+    fun scopeTitle(scope: String) = when (scope) { "read" -> "سجل القراءة"; "errors" -> "الكلمات المصححة"; else -> "سجل الحفظ والتسميع" }
+
+    /** v25.56 (user 38706407): separate exports. hifz = tasmee records, read = all reading records, errors = corrected words. */
+    fun scopedTables(scope: String, sessions: List<SessionSummary>, marks: List<SaveMark>, errors: List<CorrectedRecitationError>, surahName: (Int) -> String): List<ExportTable> = when (scope) {
+        "read" -> listOf(
+            marksTable(marks.filter { it.kind == SaveMarkKind.READ }, surahName),
+            sessionsTable(sessions.filterNot(::isHifzSession), surahName).let { it.copy(title = "المراجع المحفوظة (${it.rows.size})") },
+        )
+        "errors" -> listOf(errorsTable(errors, surahName).let { it.copy(title = "الكلمات المصححة (${it.rows.size})") })
+        else -> listOf(
+            marksTable(marks.filter { it.kind == SaveMarkKind.HIFZ }, surahName),
+            sessionsTable(sessions.filter(::isHifzSession), surahName).let { it.copy(title = "الجلسات (${it.rows.size})") },
+        )
+    }
+
     fun sessionsTable(sessions: List<SessionSummary>, surahName: (Int) -> String) = ExportTable(
         "الجلسات",
         listOf("التاريخ", "السورة", "من آية", "إلى آية", "كلمات مطابقة", "إجمالي الكلمات", "غير مؤكد", "الصفحة", "النوع"),

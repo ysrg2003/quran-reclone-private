@@ -18,10 +18,13 @@ data class SaveMark(
 
 /** Pure logic (no Android, no org.json) so it is unit-testable. */
 object SaveMarkLogic {
-    const val KEEP_PER_KIND = 3
-    const val SESSION_GAP_MS = 30L * 60_000L
+    /** v25.56: history, not a 3-slot overwrite. Large cap only to bound storage. */
+    const val KEEP_PER_KIND = 2000
 
-    /** Same session (gap under 30 min) updates the newest mark of that kind; otherwise a new mark. Keeps the last 3 per kind. */
+    /**
+     * v25.56 (user 38706407): every save ADDS a record (nothing is overwritten) so the user can go back and see progress, newest first.
+     * The only exception: saving the exact same place as the newest record of that kind adds nothing (no duplicate rows).
+     */
     fun upsert(
         marks: List<SaveMark>,
         kind: SaveMarkKind,
@@ -35,12 +38,9 @@ object SaveMarkLogic {
         val mine = marks.filter { it.kind == kind }.sortedByDescending { it.updatedAt }
         val others = marks.filter { it.kind != kind }
         val latest = mine.firstOrNull()
-        val updated = if (latest != null && now - latest.updatedAt in 0..SESSION_GAP_MS) {
-            listOf(latest.copy(surah = surah, ayah = ayah, page = page, wordIndex = wordIndex, updatedAt = now)) + mine.drop(1)
-        } else {
-            listOf(SaveMark(newId, kind, surah, ayah, page, wordIndex, now, now)) + mine
-        }
-        return others + updated.take(KEEP_PER_KIND)
+        if (latest != null && latest.surah == surah && latest.ayah == ayah && latest.page == page && latest.wordIndex == wordIndex) return marks
+        val added = listOf(SaveMark(newId, kind, surah, ayah, page, wordIndex, now, now)) + mine
+        return others + added.take(KEEP_PER_KIND)
     }
 
     fun forKind(marks: List<SaveMark>, kind: SaveMarkKind) = marks.filter { it.kind == kind }.sortedByDescending { it.updatedAt }

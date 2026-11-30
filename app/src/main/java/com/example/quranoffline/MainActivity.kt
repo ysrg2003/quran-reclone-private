@@ -159,8 +159,8 @@ class MainActivity : ComponentActivity() {
                         microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
                     },
                     onExportBackup = { createBackup.launch("quran-online-backup.json") },
-                    onExportReport = { fmt ->
-                        quranViewModel.exportReport(fmt) { file, mime ->
+                    onExportReport = { scope, fmt ->
+                        quranViewModel.exportReport(fmt, scope) { file, mime ->
                             val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.exports", file)
                             val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType(mime).putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                             startActivity(android.content.Intent.createChooser(send, null))
@@ -187,7 +187,7 @@ private fun QuranOfflineApp(
     viewModel: QuranViewModel,
     onRequestMicrophone: () -> Unit,
     onExportBackup: () -> Unit,
-    onExportReport: (String) -> Unit = {},
+    onExportReport: (String, String) -> Unit = { _, _ -> },
 ) {
     val state = viewModel.uiState.value
     val context = LocalContext.current
@@ -1175,13 +1175,15 @@ private fun HistoryScreen(
     onClear: () -> Unit,
     onClearErrors: () -> Unit,
     onExport: () -> Unit,
-    onExportReport: (String) -> Unit = {},
+    onExportReport: (String, String) -> Unit = { _, _ -> },
     onOpenSession: (String) -> Unit,
     onOpenMark: (String) -> Unit = {},
     onErrorLogToggle: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.fillMaxSize().background(Color(0xFFF7F8F4)).padding(16.dp)) {
+    androidx.compose.foundation.lazy.LazyColumn(modifier.fillMaxSize().background(Color(0xFFF7F8F4)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+        Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
                 Text("سجل الجلسات", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -1193,8 +1195,11 @@ private fun HistoryScreen(
             Box {
                 OutlinedButton(onClick = { reportMenu = true }) { Text("تقرير") }
                 DropdownMenu(expanded = reportMenu, onDismissRequest = { reportMenu = false }) {
-                    listOf("xlsx" to "Excel (.xlsx)", "docx" to "Word (.docx)", "pdf" to "PDF (.pdf)").forEach { (f, t) ->
-                        DropdownMenuItem(text = { Text(t) }, onClick = { reportMenu = false; onExportReport(f) })
+                    // v25.56 (user 38706407): separate exports: tasmee/memorization, all reading records, corrected words.
+                    listOf("hifz" to "الحفظ والتسميع", "read" to "القراءة", "errors" to "الكلمات المصححة").forEach { (scope, title) ->
+                        listOf("xlsx" to "Excel", "docx" to "Word", "pdf" to "PDF").forEach { (f, t) ->
+                            DropdownMenuItem(text = { Text("$title - $t") }, onClick = { reportMenu = false; onExportReport(scope, f) })
+                        }
                     }
                 }
             }
@@ -1238,12 +1243,14 @@ private fun HistoryScreen(
             }
             Spacer(Modifier.height(10.dp))
         }
+        }
+        }
         if (state.sessions.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            item { Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 Text("لا توجد جلسات محفوظة بعد.")
-            }
+            } }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            run {
                 items(state.sessions, key = { it.id }) { session ->
                     Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1662,14 +1669,13 @@ internal fun MushafPageSurface(
                     val changePage by rememberUpdatedState(onPageChanged)
                     val edgeSwipe = remember {
                         object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
-                            var overshoot = 0f
+                            val tracker = com.example.quranoffline.data.EdgeSwipeTracker() // v25.56: a gesture that scrolled never changes the page
                             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-                                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) overshoot += available.x
+                                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput) tracker.onScroll(consumed.x, available.x)
                                 return androidx.compose.ui.geometry.Offset.Zero
                             }
                             override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
-                                val target = com.example.quranoffline.data.pageAfterHorizontalSwipe(pageNow, pagesNow, overshoot)
-                                overshoot = 0f
+                                val target = com.example.quranoffline.data.pageAfterHorizontalSwipe(pageNow, pagesNow, tracker.finish())
                                 if (target != pageNow) changePage(target)
                                 return androidx.compose.ui.unit.Velocity.Zero
                             }
@@ -2077,11 +2083,14 @@ private fun SaveMarksCard(title: String, marks: List<com.example.quranoffline.da
         Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(title, fontWeight = FontWeight.Bold)
             if (marks.isEmpty()) Text("لا توجد علامات بعد؛ تُحفظ تلقائياً.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF66736C))
-            marks.forEach { m ->
+            // v25.56: the history keeps every save, newest first; 5 are shown, the rest on request.
+            var showAll by remember { mutableStateOf(false) }
+            (if (showAll) marks else marks.take(5)).forEach { m ->
                 OutlinedButton(onClick = { onOpen(m.id) }, modifier = Modifier.fillMaxWidth()) {
                     Text("السورة ${m.surah} • الآية ${m.ayah} • ص ${m.page} • ${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(m.updatedAt))}", style = MaterialTheme.typography.bodySmall)
                 }
             }
+            if (marks.size > 5) TextButton(onClick = { showAll = !showAll }) { Text(if (showAll) "إخفاء" else "عرض الكل (${marks.size})") }
         }
     }
 }

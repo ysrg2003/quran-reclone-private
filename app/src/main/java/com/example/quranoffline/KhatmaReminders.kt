@@ -23,9 +23,11 @@ import java.util.Calendar
  * The notification plays one short frame-drum hit (bundled, synthesized for this app).
  */
 object KhatmaReminders {
-    private const val CHANNEL_PREFIX = "khatma_reminders_system_"
+    // v25.56: new channel id with the default notification sound set EXPLICITLY (a channel keeps the sound it was created with; the old id may have been created silent).
+    private const val CHANNEL_PREFIX = "khatma_reminders_sound_"
+    private const val OLD_SYSTEM_PREFIX = "khatma_reminders_system_"
     // v24.6: the reminder uses the phone own notification sound, so the duff channels are retired.
-    private val LEGACY_CHANNELS = listOf("khatma_reminders_v3") + (1..4).map { "khatma_reminders_duff_$it" }
+    private val LEGACY_CHANNELS = listOf("khatma_reminders_v3") + (1..4).map { "khatma_reminders_duff_$it" } + (1..4).map { "khatma_reminders_system_$it" }
 
     /** Number of duff hits in the reminder sound (1..4, default 2). One sound file and one channel per count: a channel's sound cannot change after creation. */
     fun duffHits(context: Context): Int =
@@ -96,9 +98,13 @@ object KhatmaReminders {
     private fun ensureChannel(context: Context): String {
         val hits = duffHits(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        // No setSound: the channel keeps the phone default notification sound.
+        // The channel plays the phone default notification sound (set explicitly).
         val ch = NotificationChannel(channelId(hits), "تذكير الختمة", NotificationManager.IMPORTANCE_HIGH).apply {
             enableVibration(true)
+            setSound(
+                android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION),
+                android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+            )
         }
         nm.createNotificationChannel(ch)
         // Only the channel for the chosen hit count stays; the old v3 channel and the other counts are removed.

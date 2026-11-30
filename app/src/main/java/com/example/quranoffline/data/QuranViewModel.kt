@@ -435,8 +435,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         val target = pageNumber.coerceIn(1, state.value.totalPages)
         if (target == state.value.currentPage) return
         if (state.value.listening || state.value.correctionPlaying) stopListening() else stopReader()
-        showPage(target)
-        state.value.ayahs.firstOrNull()?.let { recordMark(SaveMarkKind.READ, it.surah, it.ayah, target, 0) }
+        showPage(target) // showPage records the opened page as the latest READ position (v25.56)
     }
 
     private fun showPage(pageNumber: Int, notice: String? = null) {
@@ -472,6 +471,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             recitationCursor = globalWordOffset(state.value.allAyahs, visible.firstOrNull()),
             notice = notice ?: "صفحة $actualPage من ${state.value.totalPages}.",
         )
+        // v25.56 (user 38706407): the last page opened is saved automatically as the latest reading position (history adds a row; same place adds nothing).
+        if (!state.value.listening && !state.value.correctionPlaying) state.value.ayahs.firstOrNull()?.let { recordMark(SaveMarkKind.READ, it.surah, it.ayah, actualPage, 0) }
     }
 
     fun downloadCurrentSurah() {
@@ -1687,6 +1688,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 lastOpenedAt = now,
             ),
         )
+        // v25.56: the Save mark of the actions circle also adds a READ history record for this exact ayah.
+        recordMark(SaveMarkKind.READ, target.surah, target.ayah, state.value.metadata?.ayah(target.surah, target.ayah)?.page ?: state.value.currentPage, 0)
         state.value = state.value.copy(sessions = store.list(), notice = "حُفظ هذا الموضع كمرجع محلي.")
     }
 
@@ -1733,7 +1736,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Builds a sessions + errors report (xlsx, docx or pdf) in cache/exports off the main thread, then hands the file to onReady for the share sheet. */
-    fun exportReport(format: String, onReady: (java.io.File, String) -> Unit) {
+    fun exportReport(format: String, scope: String = "hifz", onReady: (java.io.File, String) -> Unit) {
         val md = state.value.metadata
         val name: (Int) -> String = { n -> md?.sura(n)?.arabicName ?: "سورة $n" }
         val snapshot = state.value
@@ -1741,15 +1744,15 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 val file = withContext(Dispatchers.IO) {
                     // Same lists the Log screen shows (live UI state), not a second read of the stores.
-                    val tables = LogExport.logTables(snapshot.sessions, snapshot.saveMarks, snapshot.correctedErrors, name) + TasmeePerf.table()
+                    val tables = LogExport.scopedTables(scope, snapshot.sessions, snapshot.saveMarks, snapshot.correctedErrors, name)
                     val dir = java.io.File(getApplication<Application>().cacheDir, "exports").apply { mkdirs() }
                     dir.listFiles()?.forEach { it.delete() }
-                    val f = java.io.File(dir, "quran-log-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date()) + "." + format)
+                    val f = java.io.File(dir, "quran-" + scope + "-log-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.US).format(java.util.Date()) + "." + format)
                     f.outputStream().buffered().use { out ->
                         when (format) {
                             "xlsx" -> LogExport.writeXlsx(tables, out)
-                            "docx" -> LogExport.writeDocx("سجل الحفظ والتسميع", tables, out)
-                            else -> ReportPdf.write("سجل الحفظ والتسميع", tables, out)
+                            "docx" -> LogExport.writeDocx(LogExport.scopeTitle(scope), tables, out)
+                            else -> ReportPdf.write(LogExport.scopeTitle(scope), tables, out)
                         }
                     }
                     f
@@ -1822,10 +1825,10 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         val ayah = parts.getOrNull(1)?.toIntOrNull() ?: return
         val idx = state.value.allAyahs.indexOfFirst { it.surah == surah && it.ayah == ayah }
         val page = if (idx >= 0) pageForAyahIndex(idx) else state.value.currentPage
+        // The shown page follows the ayah being heard (the highlight is drawn on that ayah only). v25.56: show first, so the exact ayah is the newest record.
+        if (page != state.value.currentPage && !state.value.listening) showPage(page)
         recordMark(SaveMarkKind.READ, surah, ayah, page, 0)
         if (idx >= 0) recordKhatma(SaveMarkKind.READ, listOf(idx))
-        // The shown page follows the ayah being heard (the highlight is drawn on that ayah only).
-        if (page != state.value.currentPage && !state.value.listening) showPage(page)
     }
 
     fun setErrorLogEnabled(on: Boolean) {

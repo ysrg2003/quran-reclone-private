@@ -57,3 +57,30 @@ class LogExportRealDataTest {
         assertTrue(found)
     }
 }
+
+class ScopedExportTest {
+    private val name: (Int) -> String = { "s$it" }
+    private fun sess(id: String, label: String) = com.example.quranoffline.data.SessionSummary(id, 1, 1, 1, 0, 0, 0, 1L, label = label)
+    private val sessions = listOf(sess("a", "جلسة تسميع 1:1"), sess("b", "مرجع قراءة 2:5"))
+    private val marks = listOf(
+        com.example.quranoffline.data.SaveMark("m1", com.example.quranoffline.data.SaveMarkKind.HIFZ, 1, 1, 1, 0, 1, 1),
+        com.example.quranoffline.data.SaveMark("m2", com.example.quranoffline.data.SaveMarkKind.READ, 2, 5, 3, 0, 1, 2),
+    )
+
+    @org.junit.Test fun hifzExportHasOnlyTasmeeRecords() {
+        val t = LogExport.scopedTables("hifz", sessions, marks, emptyList(), name)
+        org.junit.Assert.assertEquals(1, t[0].rows.size); org.junit.Assert.assertEquals(1, t[1].rows.size)
+        org.junit.Assert.assertEquals("جلسة تسميع 1:1", t[1].rows[0].last())
+    }
+
+    @org.junit.Test fun readExportHasOnlyReadingRecords() {
+        val t = LogExport.scopedTables("read", sessions, marks, emptyList(), name)
+        org.junit.Assert.assertEquals(1, t[0].rows.size); org.junit.Assert.assertEquals(1, t[1].rows.size)
+        org.junit.Assert.assertEquals("مرجع قراءة 2:5", t[1].rows[0].last())
+    }
+
+    @org.junit.Test fun errorsExportIsItsOwnTable() {
+        val t = LogExport.scopedTables("errors", sessions, marks, emptyList(), name)
+        org.junit.Assert.assertEquals(1, t.size); org.junit.Assert.assertEquals(0, t[0].rows.size)
+    }
+}
