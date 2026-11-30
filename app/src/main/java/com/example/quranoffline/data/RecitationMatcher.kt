@@ -15,6 +15,11 @@ private val DAGGER_BARE_WAW_RE = Regex("\u0670\\p{M}*\u0648(?!\\p{M})")
 private fun String.daggerWawToAlif(): String = replace(DAGGER_BARE_WAW_RE, "ا")
 /** v25.60-dagger: Quran pause signs (U+06D6-U+06DB: ۖ ۗ ۘ ۙ ۚ ۛ) after a word are not letters; they hid the final silent alif (واْ + ۚ) from the end-of-word rule. */
 private val PAUSE_SIGN_RE = Regex("[\u06D6-\u06DB]")
+/** v25.60-dagger (user 40966967): alif + sukun INSIDE a word is silent (مِاْئَةَ = مئة, تَاْيۡـَٔسُواْ = تيأسو). Drop it; a hamza carried by a tatweel in such a word is the hamza letter. Only words with this pattern are touched. */
+private val INNER_SILENT_ALIF_RE = Regex("ا[\u0652\u06E1](?=\\p{L}|\u0640)")
+private val TATWEEL_HAMZA_RE = Regex("\u0640\\p{M}*?[\u0654\u0655\u0674]\\p{M}*")
+private fun String.innerSilentAlif(): String =
+    if (!INNER_SILENT_ALIF_RE.containsMatchIn(this)) this else replace(INNER_SILENT_ALIF_RE, "").replace(TATWEEL_HAMZA_RE, "أ")
 private val SILENT_WAW_RE = Regex("وْ(?=ل)")
 private val SILENT_ALIF_END_RE = Regex("اْ$")
 private class Memo<V>(private val limit: Int = 60000) {
@@ -43,6 +48,7 @@ private fun removeSilentMarkedLetters(value: String): String = removeSilentMemo.
 private fun removeSilentMarkedLettersRaw(value: String): String =
     Normalizer.normalize(value, Normalizer.Form.NFC)
         .replace(PAUSE_SIGN_RE, "")
+        .innerSilentAlif()
         .daggerWawToAlif()
         // Word uses the small high dotless head of khah (U+06E1) for sukun;
         // the legacy audio source may use the round-zero marker (U+06DF).
@@ -156,7 +162,7 @@ private fun foldSpellingRaw(value: String): String = value
 fun writtenSpellingForms(wordText: String): Set<String> = writtenFormsMemo.get(wordText) { writtenSpellingFormsRaw(wordText) }
 
 private fun writtenSpellingFormsRaw(wordText: String): Set<String> {
-    val nfc = Normalizer.normalize(wordText, Normalizer.Form.NFC).daggerWawToAlif()
+    val nfc = Normalizer.normalize(wordText, Normalizer.Form.NFC).replace(PAUSE_SIGN_RE, "").innerSilentAlif().daggerWawToAlif()
     // v25.65: waw then dagger (ٱلصَّلَوٰةَ) is also the rasm of a pronounced alif: spoken الصلاة, not a waw plus alif.
     val nfcWawDagger = nfc.replace("و$smallAlif", "ا")
     val dropped = foldSpelling(nfc.replace(smallAlif.toString(), "").replace(arabicMarks, ""))

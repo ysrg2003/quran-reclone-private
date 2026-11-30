@@ -24,13 +24,14 @@ class WaqfCorpusCoverageTest {
             var n = 0; var fail = 0; val examples = linkedSetOf<String>(); val bad = linkedSetOf<String>()
             val seen = HashSet<String>()
             for ((t, mt) in words) {
-                val heardList = pick(Normalizer.normalize(t, Normalizer.Form.NFC), mt) ?: continue
-                // known exceptions, reported separately: مائة (spelled with a silent alif inside, data matchText "مية") and تيـسو (tatweel in the data matchText)
-                if (t.contains("\u0627\u0652\u0626") || mt.contains('\u0640')) continue
+                // words whose data matchText has a tatweel (hamza placeholder, e.g. تَسۡـَٔلُواْ) are NOT checked here: no recognizer writes a tatweel; they go through the pronunciation reference
+                if (mt.contains('\u0640')) continue
+                val mtc = mt
+                val heardList = pick(Normalizer.normalize(t, Normalizer.Form.NFC), mtc) ?: continue
                 if (!seen.add(t)) continue
                 n++
                 var ok = true
-                for (h in heardList) if (!quranWordMatches(QuranWord(0, t, mt), h)) { ok = false; bad += "$t heard=$h" }
+                for (h in heardList) if (!quranWordMatches(QuranWord(0, t, mtc), h)) { ok = false; bad += "$t heard=$h" }
                 if (ok) { if (examples.size < 12) examples += "$t=${marks.replace(t, "")}" } else fail++
             }
             totalFail += fail
