@@ -170,6 +170,22 @@ private fun writtenSpellingFormsRaw(wordText: String): Set<String> {
     // A drawn (dagger) alif is a pronounced long vowel: dropping it stays an
     // error, so only the alif-written form is accepted for such words.
     val forms = if (nfc.contains(smallAlif)) linkedSetOf(written) else linkedSetOf(dropped, written)
+    // v25.60-dagger3 (user 41077315): recognizers write a hamza as a plain alif (تيأسو -> تياسو). أ إ آ ٱ were already folded to alif;
+    // now a hamza on waw / ya / alone (ؤ ئ ء) and a hamza carried by a tatweel also has the alif spelling. Added as EXTRA forms, nothing is removed.
+    if (nfc.any { it in "ؤئء" } || TATWEEL_HAMZA_RE.containsMatchIn(nfcWawDagger)) {
+        fun alt(src: String) = foldSpelling(src.replace(smallAlif, 'ا').replace(arabicMarks, "").replace('ؤ', 'ا').replace('ئ', 'ا').replace('ء', 'ا').replace("\u0640", ""))
+        val base = if (nfc.contains(smallAlif)) listOf(nfcWawDagger) else listOf(nfcWawDagger, nfcWawDagger.replace(smallAlif.toString(), ""))
+        for (b in base) {
+            for (r in listOf("ا", "", "ي", "و")) forms += alt(b.replace(TATWEEL_HAMZA_RE, r))
+        }
+        // a silent final alif (تَسۡـَٔلُواْ) is not pronounced: the spelling without it is the spoken one
+        if (Regex("ا[\\u0652\\u06E1]\\p{M}*$").containsMatchIn(nfc)) forms += forms.filter { it.length > 2 && it.endsWith("ا") }.map { it.dropLast(1) }
+    }
+    // v25.60-dagger3 (user 41101445): a word-final alif is sometimes written as ha by the recognizer and the other way round (مسؤولا / مسؤوله). Both directions, extra forms only.
+    // Only a real final ha (not ta marbuta, which has its own rule) gets the alif form.
+    val finalHaLetter = nfc.replace(arabicMarks, "").replace(Regex("[\u0670\u0640]"), "").trimEnd().let { it.length > 2 && it.endsWith('ه') }
+    forms += forms.filter { it.length > 2 && it.endsWith("ا") }.map { it.dropLast(1) + "ه" }
+    if (finalHaLetter) forms += forms.filter { it.length > 2 && it.endsWith("ه") }.map { it.dropLast(1) + "ا" }
     if (nfc.contains('ة')) forms += forms.map { it.replace('ة', 'ه') }
     // Tanween fath (ـًا): the written alif is pronounced only when stopping. Reciting on, the word
     // ends at the consonant, and recognizers often write it that way (عذاب for عذابًا).
