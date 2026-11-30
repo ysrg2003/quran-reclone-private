@@ -1111,7 +1111,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                     correctionMessage = correction?.let(::correctionMessage) ?: previousState.correctionMessage,
                     correctionAyahIndex = correction?.ayahIndex ?: previousState.correctionAyahIndex,
                     correctionFirstWordInAyah = correction?.localWordIndex ?: previousState.correctionFirstWordInAyah,
-                    notice = openingBasmalaNotice ?: "يتم التحقق عبر Android SpeechRecognizer عبر الإنترنت؛ لا يُحفظ صوتك في التطبيق.",
+                    notice = openingBasmalaNotice ?: if (LetterLog.fresh() && (update.isFinal || update.segmentCompleted)) { LetterLog.add("tracker: word ${result.currentWordInAyah} ayah ${result.currentAyahIndex} fix=${correction != null}"); "حروف:\n" + LetterLog.tail() } else if (LetterLog.fresh() && state.value.notice.startsWith("حروف:")) "حروف:\n" + LetterLog.tail() else "يتم التحقق عبر Android SpeechRecognizer عبر الإنترنت؛ لا يُحفظ صوتك في التطبيق.",
                 )
                 if (update.isFinal || update.segmentCompleted) persistCheckpoint(result.currentAyahIndex, result.currentWordInAyah)
                 if (tasmeeEndIndex >= 0 && result.currentAyahIndex > tasmeeEndIndex && correction == null) {

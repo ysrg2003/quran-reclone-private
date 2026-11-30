@@ -28,3 +28,37 @@ object LetterByLetter {
         return Decision.Wait
     }
 }
+
+/**
+ * v25.63: the ViewModel hands the tracker only `providerText` of each update (not the accumulated value). In v25.61/62 the
+ * per-letter finals carried just the newest letter, so the tracker never saw the letters of one word together and judged
+ * the second letter as a wrong word. This keeps the spelled letters of the word being judged and returns them all.
+ */
+class LetterSpelling {
+    private val spelled = mutableListOf<String>()
+    private var total = 0
+    fun isEmpty() = spelled.isEmpty()
+    fun phrase(): String = spelled.joinToString(" ")
+    fun clear() { spelled.clear(); total = 0 }
+    /** [remaining] is what the provider returned before this accept (tracker view); returns the whole spelled phrase so far. */
+    fun add(remaining: List<MuqattaatLetter>, letters: List<MuqattaatLetter>): String {
+        if (spelled.isNotEmpty() && spelled.size + remaining.size != total) clear()
+        if (spelled.isEmpty()) total = remaining.size
+        letters.forEach { spelled.add(it.shortName) }
+        val out = phrase()
+        if (spelled.size >= total) clear()
+        return out
+    }
+}
+
+/** v25.63: last letter-mode events, shown on screen while a muqatta'at word is being judged (for a screenshot if it still fails). */
+object LetterLog {
+    private val lines = ArrayDeque<String>()
+    @Volatile private var lastAt = 0L
+    @Synchronized fun add(line: String) {
+        lines.addLast(line.take(70)); while (lines.size > 40) lines.removeFirst()
+        lastAt = System.currentTimeMillis()
+    }
+    @Synchronized fun tail(n: Int = 7): String = lines.toList().takeLast(n).joinToString("\n")
+    fun fresh(): Boolean = lastAt != 0L && System.currentTimeMillis() - lastAt < 90_000L
+}

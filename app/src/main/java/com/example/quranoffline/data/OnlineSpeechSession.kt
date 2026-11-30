@@ -25,6 +25,7 @@ class OnlineSpeechSession(
     @Volatile private var letterProvider: (() -> List<MuqattaatLetter>?)? = null
     private var segmentLetterMode = false
     private var lastLetter: MuqattaatLetter? = null
+    private val spelling = LetterSpelling()
     override fun setLetterProvider(provider: (() -> List<MuqattaatLetter>?)?) { letterProvider = provider }
     private val restartRunnable = Runnable {
         restartScheduled = false
@@ -55,6 +56,7 @@ class OnlineSpeechSession(
 
             override fun onError(error: Int) {
                 if (!active.get()) return
+                if (segmentLetterMode) LetterLog.add("err $error -> restart")
                 if (error in TRANSIENT_ERRORS) {
                     // ERROR_NO_MATCH and normal speech timeouts are recoverable:
                     // keep the session active and start a fresh provider segment.
@@ -82,7 +84,10 @@ class OnlineSpeechSession(
                     .orEmpty()
                 val text = chooseAlternative(alternatives)
                 if (text.isBlank()) return
+                if (segmentLetterMode) LetterLog.add((if (isFinal) "F " else "p ") + text)
                 if (handleLetterMode(text, isFinal)) return
+                // v25.63: a final that is not an expected letter is judged together with the letters already spelled for this word.
+                val toTracker = if (segmentLetterMode && isFinal && !spelling.isEmpty()) spelling.phrase() + " " + text else text
                 if (isFinal) {
                     committedText = joinTexts(committedText, text)
                     currentPartialText = ""
@@ -101,7 +106,7 @@ class OnlineSpeechSession(
                         timestamps = FloatArray(0),
                         isFinal = isFinal,
                         segmentCompleted = isFinal,
-                        providerText = text,
+                        providerText = toTracker,
                         endOfUtterance = isFinal,
                     ),
                 )
@@ -122,7 +127,7 @@ class OnlineSpeechSession(
     /** Returns true when the update was consumed by the letter-by-letter mode. */
     private fun handleLetterMode(text: String, isFinal: Boolean): Boolean {
         val remaining = letterProvider?.invoke()
-        if (remaining == null) { lastLetter = null; return false }
+        if (remaining == null) { lastLetter = null; spelling.clear(); return false }
         if (!segmentLetterMode) {
             if (isFinal) return false
             // The word to judge just became a muqatta'at word in the middle of a normal segment: commit what was heard, restart per letter.
@@ -138,11 +143,13 @@ class OnlineSpeechSession(
         return when (val d = LetterByLetter.decide(remaining, lastLetter, text)) {
             is LetterByLetter.Decision.Accept -> {
                 val names = d.letters.joinToString(" ") { it.shortName }
+                val phrase = spelling.add(remaining, d.letters)
+                LetterLog.add("OK ${names} | to tracker: $phrase | left ${remaining.size - d.letters.size}")
                 committedText = joinTexts(committedText, names)
                 currentPartialText = ""
                 lastEmittedCombinedText = committedText
                 lastLetter = d.letters.last()
-                onUpdate(RecognitionUpdate.Text(value = committedText, timestamps = FloatArray(0), isFinal = true, segmentCompleted = true, providerText = names, endOfUtterance = d.letters.size >= remaining.size))
+                onUpdate(RecognitionUpdate.Text(value = committedText, timestamps = FloatArray(0), isFinal = true, segmentCompleted = true, providerText = phrase, endOfUtterance = d.letters.size >= remaining.size))
                 // Stop listening right away, even if the letter is still being stretched; the next segment is for the next letter.
                 runCatching { recognizer.cancel() }
                 restartScheduled = false
@@ -150,7 +157,7 @@ class OnlineSpeechSession(
                 true
             }
             // A partial that is not the expected letter is not shown; the final result is judged as heard (so a wrong letter is an error).
-            LetterByLetter.Decision.Wait -> !isFinal
+            LetterByLetter.Decision.Wait -> { if (isFinal) LetterLog.add("final not expected (want ${remaining.first().shortName}) -> judged"); !isFinal }
         }
     }
 
@@ -160,6 +167,7 @@ class OnlineSpeechSession(
         currentPartialText = ""
         lastEmittedCombinedText = ""
         lastLetter = null
+        spelling.clear()
         onUpdate(RecognitionUpdate.Started)
         startPlatformListening()
     }
@@ -189,6 +197,7 @@ class OnlineSpeechSession(
     private fun startPlatformListening() {
         if (!active.get()) return
         segmentLetterMode = letterProvider?.invoke() != null
+        if (segmentLetterMode) LetterLog.add("listen (letter mode)")
         runCatching { recognizer.startListening(intent) }
             .onFailure {
                 active.set(false)
