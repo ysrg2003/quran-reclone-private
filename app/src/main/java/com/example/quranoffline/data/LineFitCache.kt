@@ -167,6 +167,8 @@ object LineFitCache {
         "113:5",  // Al-Falaq, last line
         "114:5",  // An-Nas, second to last line
         "114:6",  // An-Nas, last line
+        "1:1",    // v25.53 (user 38423534): Al-Fatiha, first line
+        "1:7",    // v25.53 (user 38420579): Al-Fatiha, last line
     )
 
     /** A line is centred only if it is an ayah line holding exactly one ayah, ending there (has its end marker), and that ayah is in the list. */

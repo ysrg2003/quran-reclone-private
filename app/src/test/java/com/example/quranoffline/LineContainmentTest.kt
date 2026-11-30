@@ -3,6 +3,7 @@ package com.example.quranoffline
 import com.example.quranoffline.data.LineFitCache
 import com.example.quranoffline.data.withoutTasmeeMarks
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -41,8 +42,8 @@ class CenteredLinesTest {
     private fun line(keys: List<String>, nums: List<Int>) =
         com.example.quranoffline.data.WordReferenceLine(1, "ayah", "aaa bbb XX", keys, nums.map { com.example.quranoffline.data.WordReferenceAyahNumber(8, 10, "x", it) }, emptyMap())
     @Test fun onlyTheListedAyahEndLinesAreCentered() {
-        assertEquals(6, LineFitCache.CENTERED_LINE_AYAHS.size)
-        listOf("106:4", "108:3", "110:3", "113:5", "114:5", "114:6").forEach { k -> assertTrue(k, LineFitCache.isCenteredLine(line(listOf(k), listOf(k.substringAfter(':').toInt())))) }
+        assertEquals(8, LineFitCache.CENTERED_LINE_AYAHS.size)
+        listOf("106:4", "108:3", "110:3", "113:5", "114:5", "114:6", "1:7", "1:1").forEach { k -> assertTrue(k, LineFitCache.isCenteredLine(line(listOf(k), listOf(k.substringAfter(':').toInt())))) }
         assertTrue(!LineFitCache.isCenteredLine(line(listOf("106:3"), listOf(3))))
         // 604 in the downloaded layout: the last Al-Falaq line holds the end of ayah 4 and all of ayah 5 -> centered
         assertTrue(LineFitCache.isCenteredLine(line(listOf("113:4", "113:5"), listOf(4, 5))))
@@ -77,5 +78,15 @@ class CenteredLinesTest {
         val st = com.example.quranoffline.data.QuranUiState(rawTranscript = "x", transcript = "y", currentSpokenWord = "w", currentSpokenWordIndex = 4, correctionMessage = "m", tasmeeRange = 1 to 5)
         val clean = st.withoutTasmeeMarks()
         assertEquals(null, clean.evaluation); assertEquals("", clean.transcript); assertEquals(null, clean.currentSpokenWord); assertEquals(null, clean.tasmeeRange); assertEquals(null, clean.correctionMessage)
+    }
+
+    // v25.53: Fatiha as in the bundled data: only the LAST line (ends with number 7) is centred, not the 1:7 lines before it.
+    @Test fun fatihaOnlyLastLineIsCentred() {
+        fun l(keys: List<String>, nums: List<Int>) = com.example.quranoffline.data.WordReferenceLine(1, "ayah", "x", keys, nums.map { com.example.quranoffline.data.WordReferenceAyahNumber(0, 1, "x", it) })
+        assertTrue(LineFitCache.isCenteredLine(l(listOf("1:7"), listOf(7))))
+        assertFalse(LineFitCache.isCenteredLine(l(listOf("1:7"), emptyList())))
+        assertFalse(LineFitCache.isCenteredLine(l(listOf("1:6", "1:7"), listOf(6))))
+        assertTrue(LineFitCache.isCenteredLine(l(listOf("1:1"), listOf(1))))
+        assertFalse(LineFitCache.isCenteredLine(l(listOf("1:2", "1:3"), listOf(2))))
     }
 }
