@@ -24,4 +24,21 @@ class Page2PrintLinesTest {
 
     @Test fun bundledPage2MatchesPrint() = check(load("word_reference_layout.json"))
     @Test fun previewPage2MatchesPrint() = check(load("word_reference_preview_layout.json"))
+
+    // v25.52: Al-Fatiha as printed: 7 text lines, ayah number after its ayah, 5/6/6/5/5/5/4 words.
+    private fun checkFatiha(json: String) {
+        val i = json.indexOf("\"page\":1,")
+        val seg = json.substring(i, json.indexOf("\"page\":2,", i))
+        val texts = Regex("\"type\":\"ayah\",\"text\":\"([^\"]+)\"").findAll(seg).map { it.groupValues[1] }.toList()
+        assertEquals(listOf(5, 6, 6, 5, 5, 5, 4), texts.map { it.split(" ").size })
+        assertEquals(true, texts[0].endsWith(" ١"))
+        assertEquals("٢", texts[1].split(" ").let { it[it.size - 2] })
+        assertEquals(true, texts[2].endsWith(" ٤"))
+        assertEquals(true, texts[3].endsWith(" ٥"))
+        assertEquals("٦", texts[4].split(" ").let { it[it.size - 2] })
+        assertEquals(true, texts[6].endsWith(" ٧"))
+    }
+
+    @Test fun bundledFatihaMatchesPrint() = checkFatiha(load("word_reference_layout.json"))
+    @Test fun previewFatihaMatchesPrint() = checkFatiha(load("word_reference_preview_layout.json"))
 }
