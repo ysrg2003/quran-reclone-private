@@ -25,7 +25,7 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
     var bookId by remember { mutableStateOf(prefs.getInt("dl_book", TafsirBooks.DEFAULT_ID)) }
     var menu by remember { mutableStateOf(false) }
     var expanded by remember { mutableStateOf(false) }
-    var sel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(1) }
+    var sel by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(listOf(1)) }
     val book = TafsirBooks.byId(bookId)
     var tick by remember { mutableStateOf(0) }
     val anyRunning = jobs.values.any { it.running }
@@ -52,9 +52,17 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
                 OutlinedButton(onClick = { suras.forEach { s -> if (counts[s.index] < s.ayahCount) mgr.start(bookId, s.index, s.ayahCount) } }) { Text("تنزيل الكتاب كاملاً") }
                 if (anyRunning) OutlinedButton(onClick = { suras.forEach { mgr.pause(bookId, it.index) } }) { Text("إيقاف مؤقت للكل") }
             }
-            OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء اختيار السورة" else "اختيار سورة للتنزيل") }
-            if (expanded) SurahJumpPicker(suras, sel) { sel = it }
-            if (expanded) suras.filter { it.index == sel }.forEach { s ->
+            OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء اختيار السور" else "اختيار السور للتنزيل") }
+            if (expanded) SurahMultiPicker(suras, sel) { sel = it }
+            if (expanded) SelectionGroupRow(
+                selected = suras.filter { it.index in sel },
+                running = suras.filter { it.index in sel }.count { (jobs[mgr.key(bookId, it.index)] ?: TafsirDownloadManager.JobState()).running },
+                complete = suras.filter { it.index in sel }.count { counts[it.index] >= it.ayahCount },
+                onStart = { suras.filter { it.index in sel && counts[it.index] < it.ayahCount }.forEach { mgr.start(bookId, it.index, it.ayahCount) } },
+                onPause = { suras.filter { it.index in sel }.forEach { mgr.pause(bookId, it.index) } },
+                onDelete = { suras.filter { it.index in sel && counts[it.index] > 0 }.forEach { mgr.delete(bookId, it.index) } },
+            )
+            if (expanded) suras.filter { it.index in sel }.forEach { s ->
                 val job = jobs[mgr.key(bookId, s.index)] ?: TafsirDownloadManager.JobState()
                 val have = counts[s.index]; val complete = have >= s.ayahCount
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

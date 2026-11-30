@@ -1,5 +1,6 @@
 package com.example.quranoffline
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -77,7 +78,7 @@ fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
     val meas by mgr.measureStatus.collectAsState()
     var wifi by remember { mutableStateOf(mgr.wifiOnly) }
     var expanded by remember { mutableStateOf(false) }
-    var sel by rememberSaveable { mutableStateOf(1) }
+    var sel by rememberSaveable { mutableStateOf(listOf(1)) }
     var confirmAll by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(com.example.quranoffline.data.Reciters.run { ensureLoaded(ctx); currentId }) }
     val rec = com.example.quranoffline.data.Reciters.byId(picked)
@@ -104,8 +105,16 @@ fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
             Text("الصوت: Quran.com / Quran Foundation، القارئ: ${rec.label}.", color = Color(0xFF66736C))
             Text("ملاحظة: تنزيل صوت الكلمات غير مفعّل (نحو 4.4 جيغابايت تقديريًا)؛ النص مدمج أصلًا في التطبيق، وصوت الكلمة يبقى عبر الإنترنت.", color = Color(0xFF66736C))
             OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء قائمة السور" else "اختيار السور للتنزيل") }
-            if (expanded) SurahJumpPicker(suras, sel) { sel = it }
-            if (expanded) suras.filter { it.index == sel }.forEach { s ->
+            if (expanded) SurahMultiPicker(suras, sel) { sel = it }
+            if (expanded) SelectionGroupRow(
+                selected = suras.filter { it.index in sel },
+                running = suras.filter { it.index in sel }.count { (jobs[mgr.key(picked, it.index)] ?: AudioDownloadManager.JobState()).running },
+                complete = suras.filter { it.index in sel }.count { ayahCounts[it.index] == it.ayahCount },
+                onStart = { suras.filter { it.index in sel && ayahCounts[it.index] != it.ayahCount }.forEach { mgr.start(picked, it.index, it.ayahCount) } },
+                onPause = { suras.filter { it.index in sel }.forEach { mgr.pause(picked, it.index) } },
+                onDelete = { suras.filter { it.index in sel && ayahCounts[it.index] > 0 }.forEach { mgr.delete(picked, it.index) } },
+            )
+            if (expanded) suras.filter { it.index in sel }.forEach { s ->
                 val job = jobs[mgr.key(picked, s.index)] ?: AudioDownloadManager.JobState()
                 val have = ayahCounts[s.index]
                 val complete = have == s.ayahCount
@@ -181,7 +190,7 @@ fun WordAudioSettingsCard(suras: List<QuranSuraMetadata>) {
     val jobs by mgr.wordJobs.collectAsState()
     val rev by mgr.revision.collectAsState()
     var expanded by remember { mutableStateOf(false) }
-    var sel by rememberSaveable { mutableStateOf(1) }
+    var sel by rememberSaveable { mutableStateOf(listOf(1)) }
     var confirmDelete by remember { mutableStateOf(false) }
     val used = pollBg(0L, 4000L) { mgr.wordStore.usedBytes() }
     val wordCounts = pollBg(IntArray(115), 2500L, expanded) { mgr.wordStore.countsBySurah() }
@@ -193,8 +202,16 @@ fun WordAudioSettingsCard(suras: List<QuranSuraMetadata>) {
             Text("الحجم الكلي: ${mb(total)} ${if (exact) "(مقاس فعليًا)" else "(تقدير من عيّنة واحدة، ليس قياسًا فعليًا)"}. المنزّل الآن: ${mb(used)}.")
             OutlinedButton(onClick = { mgr.measureWords(suras.map { it.index }) }, Modifier.fillMaxWidth()) { Text("قياس الأحجام الفعلية في الخلفية (${mgr.wordMeasured()}/114)") }
             OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء قائمة السور" else "اختيار السور لتنزيل صوت الكلمات") }
-            if (expanded) SurahJumpPicker(suras, sel) { sel = it }
-            if (expanded) suras.filter { it.index == sel }.forEach { s ->
+            if (expanded) SurahMultiPicker(suras, sel) { sel = it }
+            if (expanded) SelectionGroupRow(
+                selected = suras.filter { it.index in sel },
+                running = suras.filter { it.index in sel }.count { (jobs[it.index] ?: AudioDownloadManager.JobState()).running },
+                complete = 0,
+                onStart = { suras.filter { it.index in sel }.forEach { mgr.startWords(it.index) } },
+                onPause = { suras.filter { it.index in sel }.forEach { mgr.pauseWords(it.index) } },
+                onDelete = { suras.filter { it.index in sel && wordCounts[it.index] > 0 }.forEach { mgr.deleteWords(it.index) } },
+            )
+            if (expanded) suras.filter { it.index in sel }.forEach { s ->
                 val job = jobs[s.index] ?: AudioDownloadManager.JobState()
                 val have = wordCounts[s.index]
                 val size = mgr.wordSurahSize(s.index)
@@ -324,19 +341,65 @@ fun QuranComLayoutSettingsCard() {
     }
 }
 
-/** Quick-jump surah picker (user 41759338): one drop-down with a filter box instead of a 114-row list. Type a number or part of a name. */
+/** Surah picker (user 41759338, 41765136, 41765987): a dialog with a filter box, checkboxes (one or many surahs), a from-to range and select-all / clear. Progress stays outside it, under the buttons. */
 @Composable
-fun SurahJumpPicker(suras: List<QuranSuraMetadata>, selected: Int, onSelect: (Int) -> Unit) {
+fun SurahMultiPicker(suras: List<QuranSuraMetadata>, selected: List<Int>, onChange: (List<Int>) -> Unit) {
     var open by remember { mutableStateOf(false) }
     var q by remember { mutableStateOf("") }
-    val cur = suras.firstOrNull { it.index == selected }
-    Box {
-        OutlinedButton(onClick = { open = true }, Modifier.fillMaxWidth()) { Text("السورة: ${cur?.let { "${it.index}. ${it.arabicName}" } ?: selected}  ▾") }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false; q = "" }, modifier = Modifier.heightIn(max = 380.dp)) {
-            OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("اكتب رقم السورة أو اسمها") }, modifier = Modifier.padding(horizontal = 8.dp).fillMaxWidth())
-            val shown = suras.filter { q.isBlank() || "${it.index}" == q.trim() || it.arabicName.contains(q.trim()) }
-            if (shown.isEmpty()) DropdownMenuItem(text = { Text("لا توجد نتيجة") }, onClick = { })
-            shown.forEach { s -> DropdownMenuItem(text = { Text("${s.index}. ${s.arabicName}", fontWeight = if (s.index == selected) FontWeight.Bold else FontWeight.Normal) }, onClick = { onSelect(s.index); open = false; q = "" }) }
+    var from by remember { mutableStateOf("") }
+    var to by remember { mutableStateOf("") }
+    val label = when {
+        selected.isEmpty() -> "لم تُحدَّد سورة"
+        selected.size == 1 -> suras.firstOrNull { it.index == selected[0] }?.let { "${it.index}. ${it.arabicName}" } ?: "${selected[0]}"
+        else -> "${selected.size} سور محددة"
+    }
+    OutlinedButton(onClick = { open = true }, Modifier.fillMaxWidth()) { Text("السور: $label  ▾") }
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text("اختيار السور") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("رقم السورة أو اسمها") }, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    OutlinedTextField(from, { from = it.filter(Char::isDigit).take(3) }, singleLine = true, label = { Text("من") }, modifier = Modifier.weight(1f))
+                    OutlinedTextField(to, { to = it.filter(Char::isDigit).take(3) }, singleLine = true, label = { Text("إلى") }, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        val a = from.toIntOrNull(); val b = to.toIntOrNull()
+                        if (a != null && b != null) { val lo = minOf(a, b).coerceIn(1, 114); val hi = maxOf(a, b).coerceIn(1, 114); onChange(((selected + (lo..hi)).distinct()).sorted()) }
+                    }) { Text("تحديد النطاق") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TextButton(onClick = { onChange(suras.map { it.index }) }) { Text("تحديد الكل") }
+                    TextButton(onClick = { onChange(emptyList()) }) { Text("مسح التحديد") }
+                }
+                val shown = suras.filter { q.isBlank() || "${it.index}" == q.trim() || it.arabicName.contains(q.trim()) }
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 300.dp)) {
+                    androidx.compose.foundation.lazy.items(shown, key = { it.index }) { s ->
+                        Row(Modifier.fillMaxWidth().clickable { onChange(if (s.index in selected) selected - s.index else (selected + s.index).sorted()) }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Checkbox(checked = s.index in selected, onCheckedChange = { onChange(if (it) (selected + s.index).sorted() else selected - s.index) })
+                            Text("${s.index}. ${s.arabicName}")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("تم") } },
+    )
+}
+
+/** Group buttons and one overall progress bar for the selected surahs. Lives outside the picker, so progress is visible while it is closed. */
+@Composable
+fun SelectionGroupRow(selected: List<QuranSuraMetadata>, running: Int, complete: Int, onStart: () -> Unit, onPause: () -> Unit, onDelete: () -> Unit) {
+    if (selected.isEmpty()) { Text("اختر سورة أو أكثر من القائمة أعلاه.", color = Color(0xFF66736C)); return }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (running > 0) OutlinedButton(onClick = onPause) { Text("إيقاف المحدد") }
+            else OutlinedButton(onClick = onStart) { Text(if (selected.size > 1) "تنزيل المحدد (${selected.size})" else "تنزيل المحدد") }
+            OutlinedButton(onClick = onDelete, enabled = running == 0) { Text("حذف المحدد") }
+        }
+        if (selected.size > 1) {
+            Text(if (running > 0) "قيد التنزيل: $running سورة. المكتمل $complete من ${selected.size}" else "المكتمل $complete من ${selected.size} سورة محددة", color = Color(0xFF66736C))
+            LinearProgressIndicator(progress = { complete.toFloat() / selected.size }, Modifier.fillMaxWidth())
         }
     }
 }
