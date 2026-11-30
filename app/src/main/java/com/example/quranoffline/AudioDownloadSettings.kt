@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -76,6 +77,7 @@ fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
     val meas by mgr.measureStatus.collectAsState()
     var wifi by remember { mutableStateOf(mgr.wifiOnly) }
     var expanded by remember { mutableStateOf(false) }
+    var sel by rememberSaveable { mutableStateOf(1) }
     var confirmAll by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf(com.example.quranoffline.data.Reciters.run { ensureLoaded(ctx); currentId }) }
     val rec = com.example.quranoffline.data.Reciters.byId(picked)
@@ -102,7 +104,8 @@ fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
             Text("الصوت: Quran.com / Quran Foundation، القارئ: ${rec.label}.", color = Color(0xFF66736C))
             Text("ملاحظة: تنزيل صوت الكلمات غير مفعّل (نحو 4.4 جيغابايت تقديريًا)؛ النص مدمج أصلًا في التطبيق، وصوت الكلمة يبقى عبر الإنترنت.", color = Color(0xFF66736C))
             OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء قائمة السور" else "اختيار السور للتنزيل") }
-            if (expanded) suras.forEach { s ->
+            if (expanded) SurahJumpPicker(suras, sel) { sel = it }
+            if (expanded) suras.filter { it.index == sel }.forEach { s ->
                 val job = jobs[mgr.key(picked, s.index)] ?: AudioDownloadManager.JobState()
                 val have = ayahCounts[s.index]
                 val complete = have == s.ayahCount
@@ -178,6 +181,7 @@ fun WordAudioSettingsCard(suras: List<QuranSuraMetadata>) {
     val jobs by mgr.wordJobs.collectAsState()
     val rev by mgr.revision.collectAsState()
     var expanded by remember { mutableStateOf(false) }
+    var sel by rememberSaveable { mutableStateOf(1) }
     var confirmDelete by remember { mutableStateOf(false) }
     val used = pollBg(0L, 4000L) { mgr.wordStore.usedBytes() }
     val wordCounts = pollBg(IntArray(115), 2500L, expanded) { mgr.wordStore.countsBySurah() }
@@ -189,7 +193,8 @@ fun WordAudioSettingsCard(suras: List<QuranSuraMetadata>) {
             Text("الحجم الكلي: ${mb(total)} ${if (exact) "(مقاس فعليًا)" else "(تقدير من عيّنة واحدة، ليس قياسًا فعليًا)"}. المنزّل الآن: ${mb(used)}.")
             OutlinedButton(onClick = { mgr.measureWords(suras.map { it.index }) }, Modifier.fillMaxWidth()) { Text("قياس الأحجام الفعلية في الخلفية (${mgr.wordMeasured()}/114)") }
             OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء قائمة السور" else "اختيار السور لتنزيل صوت الكلمات") }
-            if (expanded) suras.forEach { s ->
+            if (expanded) SurahJumpPicker(suras, sel) { sel = it }
+            if (expanded) suras.filter { it.index == sel }.forEach { s ->
                 val job = jobs[s.index] ?: AudioDownloadManager.JobState()
                 val have = wordCounts[s.index]
                 val size = mgr.wordSurahSize(s.index)
@@ -315,6 +320,23 @@ fun QuranComLayoutSettingsCard() {
                     message = "حُذف. سيُستخدم ترتيب Word، ولن يُنزَّل Quran.com تلقائياً بعد الآن."
                 }) { Text("الرجوع إلى ترتيب Word") }
             }
+        }
+    }
+}
+
+/** Quick-jump surah picker (user 41759338): one drop-down with a filter box instead of a 114-row list. Type a number or part of a name. */
+@Composable
+fun SurahJumpPicker(suras: List<QuranSuraMetadata>, selected: Int, onSelect: (Int) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    var q by remember { mutableStateOf("") }
+    val cur = suras.firstOrNull { it.index == selected }
+    Box {
+        OutlinedButton(onClick = { open = true }, Modifier.fillMaxWidth()) { Text("السورة: ${cur?.let { "${it.index}. ${it.arabicName}" } ?: selected}  ▾") }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false; q = "" }, modifier = Modifier.heightIn(max = 380.dp)) {
+            OutlinedTextField(q, { q = it }, singleLine = true, label = { Text("اكتب رقم السورة أو اسمها") }, modifier = Modifier.padding(horizontal = 8.dp).fillMaxWidth())
+            val shown = suras.filter { q.isBlank() || "${it.index}" == q.trim() || it.arabicName.contains(q.trim()) }
+            if (shown.isEmpty()) DropdownMenuItem(text = { Text("لا توجد نتيجة") }, onClick = { })
+            shown.forEach { s -> DropdownMenuItem(text = { Text("${s.index}. ${s.arabicName}", fontWeight = if (s.index == selected) FontWeight.Bold else FontWeight.Normal) }, onClick = { onSelect(s.index); open = false; q = "" }) }
         }
     }
 }
