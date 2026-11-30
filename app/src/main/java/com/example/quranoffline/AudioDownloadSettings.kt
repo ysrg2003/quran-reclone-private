@@ -146,7 +146,18 @@ fun RecognitionEngineSettingsCard() {
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("محرك التعرف على التلاوة", fontWeight = FontWeight.Bold, color = Color(0xFF123F35))
+            Text("الإصدار: " + com.example.quranoffline.BuildConfig.VERSION_NAME, color = Color(0xFF66736C))
             Text("تعرّف النظام (SpeechRecognizer): الافتراضي، يحتاج إلى الإنترنت أثناء التسميع. Whisper: اختياري، يعمل بدون إنترنت تمامًا بعد تنزيل النموذج، وهو الوحيد الذي يعمل دون اتصال.", color = Color(0xFF66736C))
+            var lang by remember { mutableStateOf(com.example.quranoffline.data.RecognitionLanguage.get(ctx)) }
+            var langOpen by remember { mutableStateOf(false) }
+            Text("لغة تعرّف النظام (تُطبَّق عند بدء تسميع جديد)", fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = { langOpen = !langOpen }, Modifier.fillMaxWidth()) {
+                Text(com.example.quranoffline.data.RecognitionLanguage.OPTIONS.firstOrNull { it.first == lang }?.second ?: lang)
+            }
+            if (langOpen) com.example.quranoffline.data.RecognitionLanguage.OPTIONS.forEach { (tag, label) ->
+                TextButton(onClick = { lang = tag; com.example.quranoffline.data.RecognitionLanguage.set(ctx, tag); langOpen = false }, Modifier.fillMaxWidth()) { Text(label) }
+            }
+            Text("مطابقة التلاوة تعتمد على النص العربي؛ اللغات غير العربية لن تطابق. Whisper ثابت على العربية ولا يتأثر بهذا الخيار. بعض الجوالات قد لا تدعم لهجة معينة وتعود للعربية العامة.", color = Color(0xFF66736C))
             if (!mgr.arm64) Text("Whisper غير متاح على هذا الجهاز (يتطلب معالج arm64).", color = Color(0xFF9A3B3B))
             else {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

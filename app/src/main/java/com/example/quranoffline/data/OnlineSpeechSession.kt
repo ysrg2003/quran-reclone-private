@@ -15,6 +15,7 @@ class OnlineSpeechSession(
     context: Context,
     private val onUpdate: (RecognitionUpdate) -> Unit,
 ) : SpeechEngine {
+    private val appContext = context.applicationContext
     private val recognizer = SpeechRecognizer.createSpeechRecognizer(context.applicationContext)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val active = AtomicBoolean(false)
@@ -28,7 +29,7 @@ class OnlineSpeechSession(
     }
     private val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
         putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar-SA")
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, RecognitionLanguage.get(context))
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
@@ -51,6 +52,15 @@ class OnlineSpeechSession(
 
             override fun onError(error: Int) {
                 if (!active.get()) return
+                // v25.60-lang-ps: dialect not supported by the device recognizer -> fall back to another ARABIC locale (never non-Arabic), and say so.
+                val fb = RecognitionLanguage.fallbackFor(intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE), error)
+                if (fb != null) {
+                    val from = intent.getStringExtra(RecognizerIntent.EXTRA_LANGUAGE)
+                    intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, fb)
+                    android.widget.Toast.makeText(appContext, "لهجة التعرف $from غير مدعومة على هذا الجهاز، تم استخدام $fb", android.widget.Toast.LENGTH_LONG).show()
+                    scheduleRestart()
+                    return
+                }
                 if (error in TRANSIENT_ERRORS) {
                     // ERROR_NO_MATCH and normal speech timeouts are recoverable:
                     // keep the session active and start a fresh provider segment.
