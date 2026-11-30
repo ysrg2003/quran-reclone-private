@@ -12,9 +12,9 @@ android {
         applicationId = "com.example.quranoffline"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
+        versionCode = 5
         manifestPlaceholders["appLabel"] = System.getenv("RECLONE_APP_LABEL") ?: "Quran Memorization Online"
-        versionName = "0.1.0-v25.60-v06-tafsir"
+        versionName = "0.1.0-v25.60-v06-tafsir2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

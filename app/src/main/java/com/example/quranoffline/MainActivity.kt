@@ -1979,6 +1979,7 @@ private fun SettingsScreen(
             }
             4 -> {
                 item { AudioDownloadSettingsCard(state.metadata?.suras.orEmpty()) }
+                item { TafsirDownloadSettingsCard(state.metadata?.suras.orEmpty()) }
                 item { WordAudioSettingsCard(state.metadata?.suras.orEmpty()) }
                 item { BulkDownloadCard(state.metadata?.suras.orEmpty()) }
                 item { OnlineAssetCard(state, onModeChange, onDownload, onDeleteDownload) }
@@ -2012,7 +2013,7 @@ internal val settingsSections = listOf(
     "الحفظ والتسميع والتصحيح" to "قواعد التصحيح وعرض الإخفاء",
     "تخطيط المصحف" to "تخطيط quran.com أو تخطيط الكلمات",
     "المحرك والتعرف على الصوت" to "محرك التعرف ومحرك التسميع",
-    "التنزيلات والصوت" to "أصوات الآيات والكلمات والتنزيل الكامل",
+    "التنزيلات والصوت" to "أصوات الآيات والكلمات والتفسير والتنزيل الكامل",
     "حول والحقوق" to "قواعد البيانات وإشعارات المصادر",
 )
 
