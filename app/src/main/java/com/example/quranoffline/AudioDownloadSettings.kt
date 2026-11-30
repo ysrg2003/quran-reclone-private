@@ -1,6 +1,7 @@
 package com.example.quranoffline
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -374,7 +375,7 @@ fun SurahMultiPicker(suras: List<QuranSuraMetadata>, selected: List<Int>, onChan
                 }
                 val shown = suras.filter { q.isBlank() || "${it.index}" == q.trim() || it.arabicName.contains(q.trim()) }
                 androidx.compose.foundation.lazy.LazyColumn(Modifier.heightIn(max = 300.dp)) {
-                    androidx.compose.foundation.lazy.items(shown, key = { it.index }) { s ->
+                    items(shown, key = { it.index }) { s ->
                         Row(Modifier.fillMaxWidth().clickable { onChange(if (s.index in selected) selected - s.index else (selected + s.index).sorted()) }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                             Checkbox(checked = s.index in selected, onCheckedChange = { onChange(if (it) (selected + s.index).sorted() else selected - s.index) })
                             Text("${s.index}. ${s.arabicName}")
