@@ -2036,7 +2036,7 @@ internal fun MushafPageSurface(
                     val isLandscapeNow = androidx.compose.ui.platform.LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
                     // v25.47: justified pages divide the page fit by the line boost (the line fit multiplies it back), so a short centred line and its neighbours get the same size. Opening pages (no line fit) use the page fit directly.
                     val landscapeBoost = com.example.quranoffline.data.LineFitCache.pageBoost(availablePx.toFloat(), androidx.compose.ui.platform.LocalDensity.current.density)
-                    val effectiveScale = if (isLandscapeNow) (if (isOpeningPage) fit * 0.97f else fit / landscapeBoost) else fit * textScale
+                    val effectiveScale = if (isLandscapeNow) (fit / landscapeBoost) else fit * textScale
                     val sideways = textScale > 1.02f && !isLandscapeNow
                     // v25.35: enlarged page width is FIXED up front (widest line at the drawn scale), not IntrinsicSize.Max. Intrinsic width depended on each line's own fit, which depended on its width: lines re-fitted on every layout (shaking).
                     val sidewaysWidthPx = if (sideways && fitAndWidest.second > 0) (fitAndWidest.second * effectiveScale).toInt().coerceAtLeast(1) else 0
@@ -2067,7 +2067,7 @@ internal fun MushafPageSurface(
                     val circleLine = if (selectedIndices.isEmpty()) -1 else wordReferenceLines.firstOrNull { l -> com.example.quranoffline.data.ayahSegments(l).any { sg -> ayahIndexByKey[sg.first]?.let(selectedIndices::contains) == true } }?.number ?: -1
                     wordReferenceLines.forEach { line ->
                         WordReferenceLineView(
-                            centered = isOpeningPage,
+                            centered = false, // v25.51: pages 1-2 are justified like every page (only the 6 listed lines are centred, by LineFitCache.isCenteredLine)
                             preMeasure = !sideways,
                             fixedWidthPx = sidewaysWidthPx,
                             line = line,
