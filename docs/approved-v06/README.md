@@ -1,0 +1,1 @@
+Files: APPROVED_V05.md (what this version is, settings and properties), EVENTS.md (version history since v04), BUILD_WITH_NEW_KEY.md, RECOVERY.md, VERSION_INDEX.md, REGRESSION_V12.md. No keystore or password is stored here. Approved versions 01 to 04 are unchanged (tags approved-v01 .. approved-v04).

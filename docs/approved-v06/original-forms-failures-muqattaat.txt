@@ -1,0 +1,15 @@
+checked 20891 failing 14
+الٓرۚ heard-matchText=الر
+الٓمٓ heard-matchText=الم
+الٓمٓرۚ heard-matchText=المر
+الٓمٓصٓ heard-matchText=المص
+حمٓ heard-matchText=حم
+صٓۚ heard-matchText=ص
+طسٓمٓ heard-matchText=طسم
+طسٓۚ heard-matchText=طس
+طه heard-matchText=طه
+عٓسٓقٓ heard-matchText=عسق
+قٓۚ heard-matchText=ق
+كٓهيعٓصٓ heard-matchText=كهيعص
+نٓۚ heard-matchText=ن
+يسٓ heard-matchText=يس
