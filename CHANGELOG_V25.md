@@ -130,3 +130,4 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 - v25.47-C: opening pages fill width in landscape (fit cap 4), centred short lines sized like neighbours and contained, nothing stays hidden after tasmee range ends; unit suite passes; untested on phone.
 - v25.48-C: tasmee marks (green/red, transcript) and tasmee-mode view dropped at end of range and on stop in Reading screen; unit suite passes; untested on phone.
 - v25.49-C: page 2 (first Al-Baqara page) bundled line data re-broken to match the printed mushaf (6 lines, last line 'هدى من ربهم ... المفلحون ٥'); data fix in word_reference_layout.json + preview json; test Page2PrintLinesTest; untested on phone.
+- v25.50-C: very short justified lines (Baqarah p1 line 3) stretched to full row by word spacing (removed the 1.8 cap in fitFor); landscape keeps 2.5% margin so signs/numbers stay inside the frame; fit cache fit8/v8; tests ShortLineJustifyTest; untested on phone.

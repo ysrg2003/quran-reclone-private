@@ -105,11 +105,11 @@ object LineFitCache {
     internal fun tableSize() = table.size
     internal fun isPassDisabled() = passDisabled
 
-    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit7-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
+    fun cfgKey(density: Float, fontScale: Float, textScale: Float) = "fit8-d${(density * 100).toInt()}-f${(fontScale * 100).toInt()}-s${(textScale * 1000).toInt()}"
 
     /** Full key: everything the fit depends on (line width, density, font scale, the scale the line is drawn at, the text). */
     fun fitKey(widthPx: Int, density: Float, fontScale: Float, drawScale: Float, text: String) =
-        "v7|$widthPx|${(density * 100).toInt()}|${(fontScale * 100).toInt()}|${Math.round(drawScale * 10000)}|${text.length}:${text.hashCode()}"
+        "v8|$widthPx|${(density * 100).toInt()}|${(fontScale * 100).toInt()}|${Math.round(drawScale * 10000)}|${text.length}:${text.hashCode()}"
 
     /** Memory lookup (filled by the one-time pass, by the saved file, or by [initialFit] memoising). */
     fun peek(key: String): Fit? = table[key]
@@ -191,12 +191,13 @@ object LineFitCache {
 
     fun fitFor(natural: Float, widthPx: Float, nSpaces: Int, density: Float): Fit {
         val boost = (widthPx / density / 368f).coerceIn(0.7f, 1.9f)
-        val total = widthPx / (natural * boost)
+        // v25.50: landscape keeps 2.5% of the row free: glyph signs overhang the measured ink and crossed the frame.
+        val total = widthPx * (if (widthPx / density > 480f) 0.975f else 1f) / (natural * boost)
         val sx = if (total < 0.92f) 1f else total.coerceIn(0.92f, 1.12f)
         // v25.46: below 0.92 the text is shrunk so its ink equals the row (it used to be 8% wider and squeezed afterwards, which pushed it past the frame when the page scale was large).
         val fs = if (total < 0.92f) total * 0.98f else 1f
         val m = boost * fs
-        val extra = if (total > 1.12f && nSpaces > 0 && total <= 1.8f) (widthPx / 1.12f - natural * m) / nSpaces else 0f
+        val extra = if (total > 1.12f && nSpaces > 0) (widthPx * (if (widthPx / density > 480f) 0.975f else 1f) / 1.12f - natural * m) / nSpaces else 0f
         return Fit(m, sx, extra, boost)
     }
 
