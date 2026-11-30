@@ -97,8 +97,11 @@ class RecitationProgressTracker(
 
     /** v25.61: letters still expected when the word to judge is a muqatta'at word, else null (normal listening). */
     fun expectedMuqattaatUnits(): List<MuqattaatLetter>? {
-        if (awaitingResume || activeCorrectionKey != null) return null
-        val word = ayahs.getOrNull(currentAyahIndex)?.words?.getOrNull(nextWordInAyah) ?: return null
+        if (activeCorrectionKey != null) return null
+        // v25.65: after a correction the tracker waits at the resume anchor (awaitingResume). Letter mode must stay on for that word,
+        // otherwise the re-recitation of a muqatta'at ayah was listened to by the normal recognizer and not recognized.
+        val wordIndex = if (awaitingResume) resumeAnchorLocalIndex else nextWordInAyah
+        val word = ayahs.getOrNull(currentAyahIndex)?.words?.getOrNull(wordIndex) ?: return null
         val units = Muqattaat.pronunciationFor(word)?.units ?: return null
         val done = pendingWordPrefix?.split(' ')?.count { it.isNotBlank() } ?: 0
         return units.drop(done).ifEmpty { null }

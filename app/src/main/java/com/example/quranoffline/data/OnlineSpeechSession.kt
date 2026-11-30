@@ -29,8 +29,9 @@ class OnlineSpeechSession(
     private val segmentLetters = mutableListOf<MuqattaatLetter>()
     private val cancelRunnable = Runnable {
         runCatching { recognizer.cancel() }
-        restartScheduled = false
-        scheduleRestart(LETTER_RESTART_DELAY_MS)
+        // v25.65: never queue a second restart when one is already waiting (a final result during the grace queued one):
+        // two restarts started the recognizer twice and it stalled ("disconnects").
+        if (!restartScheduled) scheduleRestart(LETTER_RESTART_DELAY_MS)
     }
     override fun setLetterProvider(provider: (() -> List<MuqattaatLetter>?)?) { letterProvider = provider }
     private val restartRunnable = Runnable {
@@ -66,7 +67,7 @@ class OnlineSpeechSession(
                 if (error in TRANSIENT_ERRORS) {
                     // ERROR_NO_MATCH and normal speech timeouts are recoverable:
                     // keep the session active and start a fresh provider segment.
-                    scheduleRestart()
+                    scheduleRestart(if (segmentLetterMode) LETTER_RESTART_DELAY_MS else RESTART_DELAY_MS)
                 } else {
                     active.set(false)
                     onUpdate(RecognitionUpdate.Failed("تعذر التعرف عبر الإنترنت، رمز الخطأ $error."))
@@ -75,7 +76,7 @@ class OnlineSpeechSession(
 
             override fun onResults(results: Bundle?) {
                 emit(results, isFinal = true)
-                if (active.get()) scheduleRestart()
+                if (active.get()) scheduleRestart(if (segmentLetterMode) LETTER_RESTART_DELAY_MS else RESTART_DELAY_MS)
             }
 
             override fun onPartialResults(partialResults: Bundle?) {

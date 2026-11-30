@@ -1996,6 +1996,7 @@ private fun SettingsScreen(
                     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("الحقوق وإشعارات المصادر", fontWeight = FontWeight.Bold, color = heading)
+                            Text("رقم النسخة: ${BuildConfig.VERSION_NAME}", color = Color(0xFF66736C))
                             Text("تتضمن النسخة إشعاراً بالمكونات المفتوحة المصدر وملاحظات الأصول التي تحتاج إذناً خاصاً قبل النشر العام أو التجاري.", color = Color(0xFF66736C), textAlign = TextAlign.Right)
                             OutlinedButton(onClick = onShowLegalNotices, modifier = Modifier.fillMaxWidth()) { Text("عرض إشعارات المصادر") }
                         }

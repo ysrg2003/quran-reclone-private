@@ -154,8 +154,10 @@ fun writtenSpellingForms(wordText: String): Set<String> = writtenFormsMemo.get(w
 
 private fun writtenSpellingFormsRaw(wordText: String): Set<String> {
     val nfc = Normalizer.normalize(wordText, Normalizer.Form.NFC).daggerWawToAlif()
+    // v25.65: waw then dagger (ٱلصَّلَوٰةَ) is also the rasm of a pronounced alif: spoken الصلاة, not a waw plus alif.
+    val nfcWawDagger = nfc.replace("و$smallAlif", "ا")
     val dropped = foldSpelling(nfc.replace(smallAlif.toString(), "").replace(arabicMarks, ""))
-    val written = foldSpelling(nfc.replace(smallAlif, 'ا').replace(arabicMarks, ""))
+    val written = foldSpelling(nfcWawDagger.replace(smallAlif, 'ا').replace(arabicMarks, ""))
     // A drawn (dagger) alif is a pronounced long vowel: dropping it stays an
     // error, so only the alif-written form is accepted for such words.
     val forms = if (nfc.contains(smallAlif)) linkedSetOf(written) else linkedSetOf(dropped, written)
