@@ -116,6 +116,18 @@ class LocalSessionStore(context: Context) {
         preferences.edit().putString(key, sessions.toString()).apply()
     }
 
+    /** Keeps the newest [keep] sessions of each group (tasmee, reading); drops the older ones. Called only right after a save. */
+    fun trim(keep: Int) {
+        val n = keep.coerceAtLeast(1)
+        val all = list()
+        val keepIds = (all.filter { LogExport.isHifzSession(it) }.take(n) + all.filterNot { LogExport.isHifzSession(it) }.take(n)).map { it.id }.toSet()
+        if (keepIds.size == all.size) return
+        val old = JSONArray(preferences.getString(key, "[]"))
+        val out = JSONArray()
+        for (i in 0 until old.length()) if (old.getJSONObject(i).optString("id") in keepIds) out.put(old.getJSONObject(i))
+        preferences.edit().putString(key, out.toString()).apply()
+    }
+
     fun clear() {
         preferences.edit().remove(key).apply()
     }

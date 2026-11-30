@@ -34,13 +34,14 @@ object SaveMarkLogic {
         wordIndex: Int,
         now: Long,
         newId: String,
+        keep: Int = KEEP_PER_KIND,
     ): List<SaveMark> {
         val mine = marks.filter { it.kind == kind }.sortedByDescending { it.updatedAt }
         val others = marks.filter { it.kind != kind }
         val latest = mine.firstOrNull()
         if (latest != null && latest.surah == surah && latest.ayah == ayah && latest.page == page && latest.wordIndex == wordIndex) return marks
         val added = listOf(SaveMark(newId, kind, surah, ayah, page, wordIndex, now, now)) + mine
-        return others + added.take(KEEP_PER_KIND)
+        return others + added.take(keep.coerceAtLeast(1))
     }
 
     fun forKind(marks: List<SaveMark>, kind: SaveMarkKind) = marks.filter { it.kind == kind }.sortedByDescending { it.updatedAt }
@@ -64,7 +65,7 @@ class LocalSaveMarkStore(context: Context) {
     fun save(marks: List<SaveMark>) { prefs.edit().putString("marks", SaveMarkLogic.encode(marks)).apply() }
 }
 
-/** v25.57: how many history rows the lists show at first (the history itself keeps every record). Default 4. */
+/** v25.58 (user 38886647): the RETENTION cap per kind (hifz marks, reading marks, hifz sessions, reading sessions). Default 4. Records beyond it are dropped on the next save; lowering the number alone deletes nothing. */
 object HistoryRowsPref {
     const val DEFAULT = 4
     private fun p(c: Context) = c.getSharedPreferences("history_view", Context.MODE_PRIVATE)

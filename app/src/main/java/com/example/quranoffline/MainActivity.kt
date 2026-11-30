@@ -1222,7 +1222,7 @@ private fun HistoryScreen(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("عدد السجلات الظاهرة في القائمة: $rowsN (السجل نفسه يحفظ الكل)", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            Text("عدد السجلات المحفوظة لكل نوع: $rowsN (الأقدم يُحذف عند الحفظ التالي)", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { rowsN = (rowsN - 1).coerceAtLeast(1); com.example.quranoffline.data.HistoryRowsPref.set(ctxH, rowsN) }) { Text("-") }
             Spacer(Modifier.width(4.dp))
             OutlinedButton(onClick = { rowsN = (rowsN + 1).coerceAtMost(100); com.example.quranoffline.data.HistoryRowsPref.set(ctxH, rowsN) }) { Text("+") }

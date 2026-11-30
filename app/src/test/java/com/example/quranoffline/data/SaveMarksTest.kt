@@ -38,4 +38,15 @@ class SaveMarksTest {
         val m = up(up(emptyList(), SaveMarkKind.HIFZ, 1, 1, "a"), SaveMarkKind.READ, 2, 2, "b")
         assertEquals(m, SaveMarkLogic.decode(SaveMarkLogic.encode(m)))
     }
+
+    @org.junit.Test fun retentionCapDropsOldestPerKindOnSave() {
+        var m = emptyList<SaveMark>()
+        for (i in 1..6) m = SaveMarkLogic.upsert(m, SaveMarkKind.READ, 1, i, i, 0, i * 1000L, "r$i", keep = 4)
+        m = SaveMarkLogic.upsert(m, SaveMarkKind.HIFZ, 2, 1, 2, 0, 9000L, "h1", keep = 4)
+        val read = SaveMarkLogic.forKind(m, SaveMarkKind.READ)
+        org.junit.Assert.assertEquals(listOf("r6", "r5", "r4", "r3"), read.map { it.id })
+        org.junit.Assert.assertEquals(1, SaveMarkLogic.forKind(m, SaveMarkKind.HIFZ).size)
+        // lowering the cap alone deletes nothing: only the next save trims
+        org.junit.Assert.assertEquals(4, read.size)
+    }
 }

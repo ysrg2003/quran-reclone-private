@@ -1660,6 +1660,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 lastOpenedAt = now,
             ),
         )
+        store.trim(HistoryRowsPref.get(getApplication()))
         goalStore.addCompleted(1)
         state.value = state.value.copy(sessions = store.list(), goal = goalStore.current(), notice = "حُفظت الجلسة محلياً على الجهاز، وستظهر أولاً عند فتح السجل.")
     }
@@ -1688,6 +1689,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 lastOpenedAt = now,
             ),
         )
+        store.trim(HistoryRowsPref.get(getApplication()))
         // v25.56: the Save mark of the actions circle also adds a READ history record for this exact ayah.
         recordMark(SaveMarkKind.READ, target.surah, target.ayah, state.value.metadata?.ayah(target.surah, target.ayah)?.page ?: state.value.currentPage, 0)
         state.value = state.value.copy(sessions = store.list(), notice = "حُفظ هذا الموضع كمرجع محلي.")
@@ -1847,7 +1849,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     // ---- Save-marks (v19): tasmee/hifz and reading/listening are kept apart, last 3 each. ----
     private fun recordMark(kind: SaveMarkKind, surah: Int, ayah: Int, page: Int, wordIndex: Int) {
-        val updated = SaveMarkLogic.upsert(state.value.saveMarks, kind, surah, ayah, page, wordIndex, System.currentTimeMillis(), java.util.UUID.randomUUID().toString())
+        val updated = SaveMarkLogic.upsert(state.value.saveMarks, kind, surah, ayah, page, wordIndex, System.currentTimeMillis(), java.util.UUID.randomUUID().toString(), HistoryRowsPref.get(getApplication()))
         saveMarkStore.save(updated)
         state.value = state.value.copy(saveMarks = updated)
     }
