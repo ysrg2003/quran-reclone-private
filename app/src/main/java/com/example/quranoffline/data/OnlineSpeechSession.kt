@@ -22,6 +22,10 @@ class OnlineSpeechSession(
     private var committedText = ""
     private var currentPartialText = ""
     private var lastEmittedCombinedText = ""
+    @Volatile private var letterProvider: (() -> List<MuqattaatLetter>?)? = null
+    private var segmentLetterMode = false
+    private var lastLetter: MuqattaatLetter? = null
+    override fun setLetterProvider(provider: (() -> List<MuqattaatLetter>?)?) { letterProvider = provider }
     private val restartRunnable = Runnable {
         restartScheduled = false
         if (active.get()) startPlatformListening()
@@ -78,6 +82,7 @@ class OnlineSpeechSession(
                     .orEmpty()
                 val text = chooseAlternative(alternatives)
                 if (text.isBlank()) return
+                if (handleLetterMode(text, isFinal)) return
                 if (isFinal) {
                     committedText = joinTexts(committedText, text)
                     currentPartialText = ""
@@ -114,11 +119,47 @@ class OnlineSpeechSession(
         return alternatives.drop(1).firstOrNull { Muqattaat.startsWithFullSequence(it) } ?: top
     }
 
+    /** Returns true when the update was consumed by the letter-by-letter mode. */
+    private fun handleLetterMode(text: String, isFinal: Boolean): Boolean {
+        val remaining = letterProvider?.invoke()
+        if (remaining == null) { lastLetter = null; return false }
+        if (!segmentLetterMode) {
+            if (isFinal) return false
+            // The word to judge just became a muqatta'at word in the middle of a normal segment: commit what was heard, restart per letter.
+            committedText = joinTexts(committedText, text)
+            currentPartialText = ""
+            lastEmittedCombinedText = committedText
+            onUpdate(RecognitionUpdate.Text(value = committedText, timestamps = FloatArray(0), isFinal = true, segmentCompleted = true, providerText = text, endOfUtterance = false))
+            runCatching { recognizer.cancel() }
+            restartScheduled = false
+            scheduleRestart(LETTER_RESTART_DELAY_MS)
+            return true
+        }
+        return when (val d = LetterByLetter.decide(remaining, lastLetter, text)) {
+            is LetterByLetter.Decision.Accept -> {
+                val names = d.letters.joinToString(" ") { it.shortName }
+                committedText = joinTexts(committedText, names)
+                currentPartialText = ""
+                lastEmittedCombinedText = committedText
+                lastLetter = d.letters.last()
+                onUpdate(RecognitionUpdate.Text(value = committedText, timestamps = FloatArray(0), isFinal = true, segmentCompleted = true, providerText = names, endOfUtterance = d.letters.size >= remaining.size))
+                // Stop listening right away, even if the letter is still being stretched; the next segment is for the next letter.
+                runCatching { recognizer.cancel() }
+                restartScheduled = false
+                scheduleRestart(LETTER_RESTART_DELAY_MS)
+                true
+            }
+            // A partial that is not the expected letter is not shown; the final result is judged as heard (so a wrong letter is an error).
+            LetterByLetter.Decision.Wait -> !isFinal
+        }
+    }
+
     override fun start() {
         if (!active.compareAndSet(false, true)) return
         committedText = ""
         currentPartialText = ""
         lastEmittedCombinedText = ""
+        lastLetter = null
         onUpdate(RecognitionUpdate.Started)
         startPlatformListening()
     }
@@ -147,6 +188,7 @@ class OnlineSpeechSession(
 
     private fun startPlatformListening() {
         if (!active.get()) return
+        segmentLetterMode = letterProvider?.invoke() != null
         runCatching { recognizer.startListening(intent) }
             .onFailure {
                 active.set(false)
@@ -154,10 +196,10 @@ class OnlineSpeechSession(
             }
     }
 
-    private fun scheduleRestart() {
+    private fun scheduleRestart(delayMs: Long = RESTART_DELAY_MS) {
         if (!active.get() || restartScheduled) return
         restartScheduled = true
-        mainHandler.postDelayed(restartRunnable, RESTART_DELAY_MS)
+        mainHandler.postDelayed(restartRunnable, delayMs)
     }
 
     private fun joinTexts(first: String, second: String): String = listOf(first.trim(), second.trim())
@@ -166,6 +208,7 @@ class OnlineSpeechSession(
 
     companion object {
         private const val RESTART_DELAY_MS = 280L
+        private const val LETTER_RESTART_DELAY_MS = 120L
         private const val MINIMUM_SPEECH_MS = 350L
         private const val POSSIBLY_COMPLETE_SILENCE_MS = 2_000L
         private const val FINAL_SILENCE_MS = 2_400L

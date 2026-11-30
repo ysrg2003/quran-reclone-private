@@ -879,6 +879,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
         onlineSession = SpeechEngineFactory.create(getApplication(), guardedUpdate)
+        onlineSession?.setLetterProvider { progressTracker?.expectedMuqattaatUnits() }
         onlineSession?.start()
     }
 

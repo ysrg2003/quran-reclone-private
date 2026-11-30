@@ -141,3 +141,4 @@ v25.57 (C): reminder channel s57 + direct-play safety net + channel status; hist
 v25.58 (C): history is a RETENTION cap N (default 4, stepper): marks per kind and sessions per group trimmed on next save only; data-dropping rule. Untested on a phone.
 v25.59 (C): corrected words grouped by surah, tap a surah to see its words; N surahs kept (default 4, stepper), older surahs dropped on next record. Untested on a phone.
 v25.60 (C): corrected-word store merge made pure and guaranteed to keep just-recorded words; newest surah starts open; regression tests. Untested on a phone.
+v25.61 (C): muqatta'at letter-by-letter recognition (stop on the expected letter, restart for the next), bare letter or spoken name both correct; madd deferred. Untested on a phone.

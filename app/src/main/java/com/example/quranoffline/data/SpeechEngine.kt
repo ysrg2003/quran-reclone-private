@@ -4,6 +4,8 @@ package com.example.quranoffline.data
 interface SpeechEngine {
     fun start()
     fun stop()
+    /** v25.61: when the provider returns the letters still expected of a muqatta'at word, the engine listens one letter at a time. Default: ignored. */
+    fun setLetterProvider(provider: (() -> List<MuqattaatLetter>?)?) {}
 }
 
 enum class EngineChoice { SYSTEM, WHISPER }

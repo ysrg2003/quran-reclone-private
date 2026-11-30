@@ -92,6 +92,15 @@ class RecitationProgressTracker(
     private var lastTranscriptTokens: List<String> = emptyList()
     private var pendingWordPrefix: String? = null
     private var muqattaatLeftover: List<MuqattaatLetter> = emptyList()
+
+    /** v25.61: letters still expected when the word to judge is a muqatta'at word, else null (normal listening). */
+    fun expectedMuqattaatUnits(): List<MuqattaatLetter>? {
+        if (awaitingResume || activeCorrectionKey != null) return null
+        val word = ayahs.getOrNull(currentAyahIndex)?.words?.getOrNull(nextWordInAyah) ?: return null
+        val units = Muqattaat.pronunciationFor(word)?.units ?: return null
+        val done = pendingWordPrefix?.split(' ')?.count { it.isNotBlank() } ?: 0
+        return units.drop(done).ifEmpty { null }
+    }
     private var stopProcessingSegment = false
     // Consecutive issues counted across recognizer segments, not only inside one segment (v24.6).
     private var consecutiveIssueAyah = -1

@@ -153,14 +153,14 @@ class MuqattaatMaddFormsTest {
         assertFalse(m("الٓمٓصٓ", "المص", "الف لام ميم"))
         assertFalse(m("كٓهيعٓصٓ", "كهيعص", "كاف ها يا عين"))
         assertFalse(m("حمٓ", "حم", "حا"))
-        // Merged written forms are not the spoken letter names.
+        // Merged written forms of several letters are not accepted as one spoken token; a single bare letter is (v25.61).
         assertFalse(m("حمٓ", "حم", "حم"))
         assertFalse(m("طه", "طه", "طه"))
         assertFalse(m("يسٓ", "يس", "يس"))
         assertFalse(m("طسٓ", "طس", "طس"))
-        assertFalse(m("صٓ", "ص", "ص"))
-        assertFalse(m("قٓ", "ق", "ق"))
-        assertFalse(m("نٓ", "ن", "ن"))
+        assertTrue(m("صٓ", "ص", "ص")) // v25.61: the bare letter is correct (user 39255249)
+        assertTrue(m("قٓ", "ق", "ق"))
+        assertTrue(m("نٓ", "ن", "ن"))
         assertFalse(com.example.quranoffline.data.quranWordMatchesAllowCanonicalSpelling(QuranWord(0, "الٓمٓ", "الم"), "الم"))
     }
 

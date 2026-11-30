@@ -209,6 +209,8 @@ object Muqattaat {
     private fun unitMatches(unit: MuqattaatLetter, observed: String): Boolean {
         if (speechNameMatches(unit, observed)) return true
         val n = normalizeSpeech(observed)
+        // v25.61 (user 39255249): the bare letter itself ("ك") is as correct as its spoken name ("كاف"); the recognizer often writes just the letter.
+        if (n.replace("\u0653", "") == unit.letter) return true
         return looseForms[unit.letter].orEmpty().any { collapseLongVowelRepeats(n, it) == it || n == it }
     }
 
@@ -259,6 +261,22 @@ object Muqattaat {
     }
 
     fun unitMatchesToken(unit: MuqattaatLetter, token: String): Boolean = unitMatches(unit, token)
+
+    /** Normalized tokens of a recognizer text (used by the letter-by-letter gate). */
+    fun speechTokens(text: String): List<String> = normalizeSpeech(text).split(' ').filter(String::isNotBlank)
+
+    /** True when [token] is the start of one of the letter's spoken names (e.g. "كا" while "كاف" is still being said). */
+    fun isNamePrefix(unit: MuqattaatLetter, token: String): Boolean {
+        val n = normalizeSpeech(token)
+        return n.length >= 2 && unit.spokenForms.map(::normalizeSpeech).any { it.startsWith(n) }
+    }
+
+    /** Letters a recognizer wrote fused in one token ("الم", "كهيعص") when they are exactly the first k expected letters (k >= 2); 0 if none. */
+    fun fusedLetterCount(remaining: List<MuqattaatLetter>, token: String): Int {
+        val n = normalizeSpeech(token).replace("\u0653", "")
+        for (k in remaining.size downTo 2) if (remaining.take(k).joinToString("") { it.letter } == n) return k
+        return 0
+    }
 
     fun isPotentialPrefix(word: QuranWord, observed: String): Boolean {
         val pronunciation = pronunciationFor(word) ?: return false

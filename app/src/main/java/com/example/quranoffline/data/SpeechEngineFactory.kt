@@ -22,10 +22,12 @@ object SpeechEngineFactory {
                 main.post {
                     if (stopped) return@post
                     Toast.makeText(context, "تعذر تشغيل Whisper ($why). تم التحويل إلى تعرف النظام عبر الإنترنت.", Toast.LENGTH_LONG).show()
-                    current = OnlineSpeechSession(context, onUpdate).also { it.start() }
+                    current = OnlineSpeechSession(context, onUpdate).also { it.setLetterProvider(letterProvider); it.start() }
                 }
             }).also { it.start() }
         }
         override fun stop() { stopped = true; current?.stop(); current = null }
+        @Volatile private var letterProvider: (() -> List<MuqattaatLetter>?)? = null
+        override fun setLetterProvider(provider: (() -> List<MuqattaatLetter>?)?) { letterProvider = provider; current?.setLetterProvider(provider) }
     }
 }
