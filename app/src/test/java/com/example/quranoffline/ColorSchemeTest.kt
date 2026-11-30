@@ -27,12 +27,16 @@ class ColorSchemeTest {
 }
 
 class TabOrderDefaultTest {
-    @Test fun juzIsFirstByDefault() {
-        assertEquals(2, AppearanceSpec.DEFAULT_TAB_ORDER.first())
+    @Test fun surahsIsFirstByDefault() {
+        assertEquals(1, AppearanceSpec.DEFAULT_TAB_ORDER.first())
         assertEquals(AppearanceSpec.DEFAULT_TAB_ORDER, AppearanceStore.normalizeOrder(AppearanceSpec.DEFAULT_TAB_ORDER))
     }
     @Test fun customOrderStillValid() {
-        val custom = listOf(6, 2, 0, 1, 3, 4)
+        val custom = listOf(6, 2, 1, 3, 4)
         assertEquals(custom, AppearanceStore.normalizeOrder(custom))
+    }
+    @Test fun memorizationTabIsGoneAndOldSavedOrderResets() {
+        assertEquals(false, 0 in AppearanceSpec.DEFAULT_TAB_ORDER)
+        assertEquals(AppearanceSpec.DEFAULT_TAB_ORDER, AppearanceStore.normalizeOrder(listOf(2, 0, 1, 3, 4, 6)))
     }
 }

@@ -11,7 +11,7 @@ class AppearanceTest {
         assertEquals(AppearanceSpec.DEFAULT_TAB_ORDER, AppearanceStore.normalizeOrder(emptyList()))
     }
     @Test fun validReorderKept() {
-        val o = listOf(6, 4, 3, 2, 1, 0)
+        val o = listOf(6, 4, 3, 2, 1)
         assertEquals(o, AppearanceStore.normalizeOrder(o))
     }
     @Test fun settingsTabNeverInRow() { assertTrue(5 !in AppearanceSpec.DEFAULT_TAB_ORDER) }

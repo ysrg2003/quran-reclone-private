@@ -204,8 +204,8 @@ private fun QuranOfflineApp(
         }
     }
     val resumeRecitation = startRecitation
-    // Opens on the first tab of the user's order (Juz by default); the reader tab (4) opens a full-screen reader, so it is skipped.
-    val firstTab = LocalAppearanceSpec.current.tabOrder.firstOrNull { it != 4 } ?: 0
+    // v25.54: opens on the first tab of the user's order (Surahs by default; the standalone memorization tab 0 was removed); the reader tab (4) opens a full-screen reader, so it is skipped.
+    val firstTab = LocalAppearanceSpec.current.tabOrder.firstOrNull { it != 4 } ?: 1
     var tab by remember { mutableIntStateOf(firstTab) }
     var immersive by rememberSaveable { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
@@ -299,41 +299,6 @@ private fun QuranOfflineApp(
             LoadingScreen(state.notice, Modifier.padding(padding))
         } else {
             when (tab) {
-            0 -> MemorizationScreen(
-                state = state,
-                focusRecitation = true,
-                onToggleHidden = viewModel::toggleHidden,
-                onStart = {
-                    if (state.listening) viewModel.stopListening() else startRecitation()
-                },
-                onInputModeChange = viewModel::setRecitationInputMode,
-                onTypedInputChange = viewModel::updateTypedInput,
-                onSubmitTyped = viewModel::submitTypedRecitation,
-                onSave = viewModel::saveCurrentSession,
-                onSetGoal = viewModel::setDailyGoal,
-                onResume = resumeRecitation,
-                onSetStart = viewModel::setMemorizationStart,
-                onPlayAyah = viewModel::playAyah,
-                onPlayBasmala = viewModel::playOpeningBasmala,
-                onReadFromHere = viewModel::playFromHere,
-                onMemorizeFromHere = viewModel::startMemorizationFrom,
-                onStartAfterOpening = viewModel::startMemorizationAfterOpening,
-                onCorrection = viewModel::playCorrectionForCurrentWord,
-                onStopCorrection = viewModel::stopCorrection,
-                onPreviousAyah = viewModel::startFromPreviousAyah,
-                onSelectSurah = viewModel::selectSurah,
-                onPreviousPage = viewModel::previousPage,
-                onNextPage = viewModel::nextPage,
-                onReadSurahFromHere = viewModel::playSurahFromHere,
-                onPageChanged = viewModel::goToPage,
-                onBookmark = viewModel::saveBookmark,
-                onTapAyah = viewModel::tapAyahSelection,
-                onLongPressAyah = viewModel::beginAyahSelection,
-                onStop = viewModel::stopReader,
-                onPlayScopeFromHere = viewModel::playReaderScopeFromHere,
-                onClearSelection = viewModel::clearAyahSelection,
-                modifier = Modifier.padding(padding),
-            )
             1 -> MushafIndexScreen(
                 state = state,
                 onSelectSurah = { surah ->
@@ -420,7 +385,7 @@ private fun QuranOfflineApp(
                 onNumberRange = { byJuz, a, b -> viewModel.prepareTasmeeByRange(byJuz, a, b) },
             )
         }
-        if (immersive) ImmersiveReader(state = state, viewModel = viewModel, onStartListening = startRecitation, onExit = { immersive = false; if (tab == 4) tab = 0 })
+        if (immersive) ImmersiveReader(state = state, viewModel = viewModel, onStartListening = startRecitation, onExit = { immersive = false; if (tab == 4) tab = 1 })
         if (showSettings) SettingsLayer(
             state = state, onClose = { showSettings = false },
             onModeChange = viewModel::setMode, onDownload = viewModel::downloadCurrentSurah, onDeleteDownload = viewModel::deleteCurrentSurah,

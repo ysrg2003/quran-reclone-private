@@ -47,10 +47,10 @@ data class AppearanceSpec(
     companion object {
         /** Tab ids shown in the tab row. Id 5 (settings) lives behind the gear only. */
         /** v24.5: Juz (2) first. */
-        val DEFAULT_TAB_ORDER = listOf(2, 0, 1, 3, 4, 6)
+        val DEFAULT_TAB_ORDER = listOf(1, 2, 3, 4, 6) // v25.54: Surahs first; the standalone memorization tab (0) was removed
         /** Default up to v24.4. A saved order equal to this was never reordered by the user, so it moves to the new default. */
         val LEGACY_DEFAULT_TAB_ORDER = listOf(0, 1, 2, 3, 4, 6)
-        val TAB_TITLES = mapOf(0 to "الحفظ والتسميع", 1 to "السور", 2 to "الأجزاء", 3 to "السجل", 4 to "القراءة", 6 to "الختمات")
+        val TAB_TITLES = mapOf(1 to "السور", 2 to "الأجزاء", 3 to "السجل", 4 to "القراءة", 6 to "الختمات")
     }
 }
 
@@ -126,14 +126,10 @@ object AppearanceStore {
         val p = prefs(c)
         fun opt(k: String): Long? = if (p.contains(k)) p.getLong(k, 0L) else null
         val stored = normalizeOrder(p.getString("tab_order", null)?.split(',')?.mapNotNull { it.trim().toIntOrNull() }.orEmpty())
-        var migrated = if (stored == AppearanceSpec.LEGACY_DEFAULT_TAB_ORDER) AppearanceSpec.DEFAULT_TAB_ORDER else stored
+        val migrated = if (stored == AppearanceSpec.LEGACY_DEFAULT_TAB_ORDER) AppearanceSpec.DEFAULT_TAB_ORDER else stored
         // v24.6: Juz must be the first tab and the tab the app opens on, on every install, including
         // upgrades that still carry an older saved order (a saved order was overriding the new default).
         // This runs once; after that a deliberate reorder is kept.
-        if (!p.getBoolean(KEY_JUZ_FIRST_V246, false)) {
-            migrated = listOf(2) + migrated.filter { it != 2 }
-            p.edit().putBoolean(KEY_JUZ_FIRST_V246, true).putString("tab_order", migrated.joinToString(",")).apply()
-        }
         return AppearanceSpec(p.getString("preset", "green") ?: "green", opt("accent"), opt("paper"), opt("text"), migrated)
     }
 
