@@ -56,6 +56,7 @@ internal fun ImmersiveReader(
     var listenAnchor by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var tasmeeRange by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var infoAyah by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var tafsirOpen by rememberSaveable { mutableStateOf(false) }
     val rootOrigin = remember { floatArrayOf(0f, 0f) } // v25.17: window position of the reader box
     val lastTouch = remember { floatArrayOf(0f, 0f) } // plain array: updating it never recomposes
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -73,7 +74,7 @@ internal fun ImmersiveReader(
     val toggle = { barsVisible = !barsVisible }
     // v25.12: while an action runs (play, tasmee, info) a tap anywhere toggles the bars, and no new selection can start.
     // v25.15: only a REAL running action blocks a new selection. A stale pendingClear (action that never started) used to block long-press, so the circle never appeared.
-    val actionBusy = infoAyah != null || state.readerPlaying || state.listening || state.correctionPlaying || state.openingBasmalaActive
+    val actionBusy = infoAyah != null || tafsirOpen || state.readerPlaying || state.listening || state.correctionPlaying || state.openingBasmalaActive
     // v25.23 (user 31582294): the bars come back automatically when the action ends or is stopped.
     var wasBusy by remember { mutableStateOf(false) }
     // v25.25: any action start hides the bars; they return once the action has stayed finished for RESTORE_DELAY_MS (a brief busy->idle flicker no longer shows them).
@@ -278,6 +279,7 @@ internal fun ImmersiveReader(
                     Triple(Icons.Default.Bookmark, "حفظ علامة") { viewModel.saveBookmark(rs, ra) },
                     Triple(Icons.Default.Mic, "تسميع المحدد فقط") { if (state.listening) { viewModel.stopListening(revealText = true); if (state.readerPlaying) viewModel.stopReader(); viewModel.clearAyahSelection(); viewModel.clearTasmeeMarks(); pendingClear = null; pendingSeen = false } else { viewModel.prepareTasmeeForSelection(rs, ra); onStartListening() } },
                     Triple(Icons.Default.Info, "معلومات الآية") { infoAyah = rs to ra },
+                    Triple(Icons.Default.MenuBook, "التفسير") { tafsirOpen = true },
                 ).map { (ic, d, a) -> Triple(ic, d) {
                     circleClosedFor = state.selectedAyahIndices
                     barsVisible = false // user 29460087: top and bottom bars hide once an action is taken
@@ -299,6 +301,7 @@ internal fun ImmersiveReader(
             )
         }
         infoAyah?.let { (s0, a0) -> AyahInfoDialog(state, s0, a0, onDismiss = { infoAyah = null }) }
+        if (tafsirOpen) TafsirPageScreen(state = state, onDismiss = { tafsirOpen = false })
         listenAnchor?.let { (ls, la) ->
             ListenToSheet(
                 state = state, surah = ls, ayah = la, onDismiss = { listenAnchor = null },

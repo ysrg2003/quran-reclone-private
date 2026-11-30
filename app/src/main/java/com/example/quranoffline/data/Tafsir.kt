@@ -1,0 +1,105 @@
+package com.example.quranoffline.data
+
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URI
+import org.json.JSONObject
+
+/** Selected Arabic tafsir books of the Quran.Foundation API (api.quran.com/api/v4/resources/tafsirs, checked live 2026-11-30). */
+data class TafsirBook(val id: Int, val name: String, val gapNote: String? = null)
+
+object TafsirBooks {
+    // Coverage was measured over all 6,236 ayahs (grouped multi-ayah entries counted as covered). Complete: Baghawi, Qurtubi, Wasit; Muyassar except 6 undetermined ayahs.
+    // User 41454320 + 41455381: exactly these five books. Order: complete books first, then Ibn Kathir (31 ayahs absent in the API).
+    val all = listOf(
+        TafsirBook(16, "التفسير الميسر", "6 آيات غير محسومة في الـAPI"),
+        TafsirBook(90, "تفسير القرطبي"),
+        TafsirBook(94, "تفسير البغوي"),
+        TafsirBook(93, "التفسير الوسيط (الطنطاوي)"),
+        TafsirBook(14, "تفسير ابن كثير", "31 آية بلا تفسير في الـAPI"),
+    )
+    const val DEFAULT_ID = 16
+    fun byId(id: Int) = all.firstOrNull { it.id == id } ?: all.first()
+}
+
+/** One API answer for one ayah: [text] is shared by every key in [verses] (grouped entries). */
+sealed class TafsirResult {
+    data class Found(val text: String, val verses: List<String>) : TafsirResult()
+    object Absent : TafsirResult()
+    object Failed : TafsirResult()
+}
+
+sealed class TafsirRow {
+    /** Show the text here. [groupEnd] is the last page ayah that shares it (null when the group has no other page ayah). */
+    data class Own(val surah: Int, val ayah: Int, val text: String, val sharedWith: List<String>) : TafsirRow()
+    /** Text is shown under [ownerKey] earlier on this page. */
+    data class Member(val surah: Int, val ayah: Int, val ownerKey: String) : TafsirRow()
+    /** The API has no text for this ayah in this book. */
+    data class Missing(val surah: Int, val ayah: Int) : TafsirRow()
+    data class Loading(val surah: Int, val ayah: Int) : TafsirRow()
+    data class Error(val surah: Int, val ayah: Int) : TafsirRow()
+}
+
+object Tafsir {
+    private val tags = Regex("<[^>]*>")
+    private val spaces = Regex("[ \\t\\u00A0]+")
+    private val manyBlank = Regex("\\n{3,}")
+
+    /** The API returns small HTML (span class green/blue, br, p). Keep the text and paragraph breaks only. */
+    fun cleanHtml(html: String): String =
+        html.replace(Regex("(?i)<br\\s*/?>"), "\n").replace(Regex("(?i)</p>"), "\n")
+            .replace(tags, "")
+            .replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+            .replace(spaces, " ").lines().joinToString("\n") { it.trim() }.replace(manyBlank, "\n\n").trim()
+
+    fun parse(body: String): TafsirResult {
+        val t = JSONObject(body).optJSONObject("tafsir") ?: return TafsirResult.Absent
+        val text = cleanHtml(t.optString("text", ""))
+        val keys = t.optJSONObject("verses")?.keys()?.asSequence()?.toList().orEmpty()
+        return if (text.isBlank() || keys.isEmpty()) TafsirResult.Absent else TafsirResult.Found(text, keys.sortedWith(compareBy({ it.substringBefore(':').toInt() }, { it.substringAfter(':').toInt() })))
+    }
+
+    /**
+     * Pure layout of one page: for each page ayah (in order) the first ayah of a group shows the text; later page ayahs in the
+     * same group point to it. An ayah whose group starts on an earlier page shows the text itself (the API returns the whole group).
+     */
+    fun rows(pageAyahs: List<Pair<Int, Int>>, results: Map<String, TafsirResult?>): List<TafsirRow> {
+        val shownBy = HashMap<String, String>() // member key -> key of the page ayah that shows the text
+        val out = ArrayList<TafsirRow>()
+        for ((s, a) in pageAyahs) {
+            val key = "$s:$a"
+            val owner = shownBy[key]
+            if (owner != null) { out.add(TafsirRow.Member(s, a, owner)); continue }
+            when (val r = results[key]) {
+                null -> out.add(TafsirRow.Loading(s, a))
+                is TafsirResult.Failed -> out.add(TafsirRow.Error(s, a))
+                is TafsirResult.Absent -> out.add(TafsirRow.Missing(s, a))
+                is TafsirResult.Found -> {
+                    if (key !in r.verses) { out.add(TafsirRow.Missing(s, a)); continue } // the API's group does not list this ayah: do not claim coverage
+                    val onPage = pageAyahs.map { "${it.first}:${it.second}" }.toSet()
+                    val others = r.verses.filter { it != key && it in onPage }
+                    others.forEach { shownBy[it] = key }
+                    out.add(TafsirRow.Own(s, a, r.text, others))
+                }
+            }
+        }
+        return out
+    }
+
+    fun url(book: Int, surah: Int, ayah: Int) = "https://api.quran.com/api/v4/tafsirs/$book/by_ayah/$surah:$ayah"
+
+    /** Disk cache (Found and Absent only, never a failure). Blocking: call off the main thread. */
+    fun fetch(cacheDir: File?, book: Int, surah: Int, ayah: Int): TafsirResult {
+        val f = cacheDir?.let { File(it, "t${book}_${surah}_$ayah.json") }
+        if (f != null && f.isFile) runCatching { return if (f.readText() == "ABSENT") TafsirResult.Absent else parse(f.readText()) }
+        val c = URI(url(book, surah, ayah)).toURL().openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 8000; c.readTimeout = 12000; c.setRequestProperty("Accept", "application/json")
+            when (c.responseCode) {
+                200 -> { val raw = c.inputStream.bufferedReader().use { it.readText() }; val r = parse(raw); f?.let { runCatching { it.parentFile?.mkdirs(); it.writeText(if (r is TafsirResult.Absent) "ABSENT" else raw) } }; r }
+                404 -> { f?.let { runCatching { it.parentFile?.mkdirs(); it.writeText("ABSENT") } }; TafsirResult.Absent }
+                else -> TafsirResult.Failed
+            }
+        } catch (e: Exception) { TafsirResult.Failed } finally { c.disconnect() }
+    }
+}
