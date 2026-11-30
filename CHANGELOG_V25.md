@@ -139,3 +139,4 @@ All versions below are UNTESTED ON A PHONE unless a unit test is named. Every AP
 v25.56 (C): reminder channel with explicit default sound; swipe-at-edge tracker; auto-save last read page; history adds records (no overwrite); export split hifz/read/errors. Untested on a phone.
 v25.57 (C): reminder channel s57 + direct-play safety net + channel status; history rows setting (default 4) + show-all; full-history export; backup v5 includes marks, restore added. Untested on a phone.
 v25.58 (C): history is a RETENTION cap N (default 4, stepper): marks per kind and sessions per group trimmed on next save only; data-dropping rule. Untested on a phone.
+v25.59 (C): corrected words grouped by surah, tap a surah to see its words; N surahs kept (default 4, stepper), older surahs dropped on next record. Untested on a phone.

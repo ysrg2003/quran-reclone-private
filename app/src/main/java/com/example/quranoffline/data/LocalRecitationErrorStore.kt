@@ -78,7 +78,17 @@ object CorrectedRecitationErrorCodec {
     }
 }
 
-class LocalRecitationErrorStore(context: Context) {
+object CorrectedErrorGroups {
+    /** Surahs newest first (by the latest corrected word); each with all its words, newest first. */
+    fun bySurah(errors: List<CorrectedRecitationError>): List<Pair<Int, List<CorrectedRecitationError>>> =
+        errors.groupBy { it.surah }.map { (k, v) -> k to v.sortedByDescending { it.correctedAt } }.sortedByDescending { it.second.first().correctedAt }
+
+    /** Keeps every word of the newest [surahs] surahs; words of older surahs are dropped. */
+    fun keepNewestSurahs(errors: List<CorrectedRecitationError>, surahs: Int): List<CorrectedRecitationError> =
+        bySurah(errors).take(surahs.coerceAtLeast(1)).flatMap { it.second }.sortedByDescending { it.correctedAt }
+}
+
+class LocalRecitationErrorStore(private val context: Context) {
     private val preferences = context.getSharedPreferences("recitation_error_history", Context.MODE_PRIVATE)
     private val key = "corrected_errors"
     private val maxEntries = 20000
@@ -94,6 +104,7 @@ class LocalRecitationErrorStore(context: Context) {
             .distinctBy { it.id }
             .sortedByDescending { it.correctedAt }
             .take(maxEntries)
+            .let { CorrectedErrorGroups.keepNewestSurahs(it, HistoryRowsPref.getErrors(context)) }
         preferences.edit().putString(key, CorrectedRecitationErrorCodec.encode(merged)).apply()
     }
 

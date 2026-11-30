@@ -1243,22 +1243,36 @@ private fun HistoryScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
                             Text("الأخطاء التي صُححت", fontWeight = FontWeight.Bold, color = Color(0xFF6E4B25))
-                            Text("${state.correctedErrors.size} خطأ محفوظ محلياً", color = Color(0xFF8A6A45), style = MaterialTheme.typography.bodySmall)
+                            Text("${state.correctedErrors.size} كلمة مصححة محفوظة محلياً", color = Color(0xFF8A6A45), style = MaterialTheme.typography.bodySmall)
                         }
                         OutlinedButton(onClick = onClearErrors) { Text("مسح") }
                     }
-                    state.correctedErrors.take(5).forEach { error ->
-                        Text(
-                            "${error.surah}:${error.ayah} • الكلمة ${error.localWordIndex + 1} • المتوقع: ${error.expected} • سُمع: ${error.observed ?: "—"} • صُحح بـ: ${error.correctedWith ?: "—"}",
-                            color = Color(0xFF6E4B25),
-                            style = MaterialTheme.typography.bodySmall,
-                            textAlign = TextAlign.Right,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    var errN by remember { mutableStateOf(com.example.quranoffline.data.HistoryRowsPref.getErrors(ctxH)) }
+                    var errAll by remember { mutableStateOf(false) }
+                    var openSurah by remember { mutableStateOf<Int?>(null) }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text("عدد السور المحفوظة: $errN (الأقدم يُحذف عند التسجيل التالي)", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = Color(0xFF6E4B25))
+                        OutlinedButton(onClick = { errN = (errN - 1).coerceAtLeast(1); com.example.quranoffline.data.HistoryRowsPref.setErrors(ctxH, errN) }) { Text("-") }
+                        Spacer(Modifier.width(4.dp))
+                        OutlinedButton(onClick = { errN = (errN + 1).coerceAtMost(114); com.example.quranoffline.data.HistoryRowsPref.setErrors(ctxH, errN) }) { Text("+") }
                     }
-                    if (state.correctedErrors.size > 5) {
-                        Text("يظهر آخر 5 أخطاء هنا؛ يبقى السجل الكامل محفوظاً محلياً.", color = Color(0xFF8A6A45), style = MaterialTheme.typography.labelSmall)
+                    val groups = com.example.quranoffline.data.CorrectedErrorGroups.bySurah(state.correctedErrors)
+                    (if (errAll) groups else groups.take(errN)).forEach { (surah, list) ->
+                        val nm = state.metadata?.sura(surah)?.arabicName ?: "سورة $surah"
+                        OutlinedButton(onClick = { openSurah = if (openSurah == surah) null else surah }, modifier = Modifier.fillMaxWidth()) {
+                            Text("$nm • ${list.size} كلمة مصححة", color = Color(0xFF6E4B25))
+                        }
+                        if (openSurah == surah) {
+                            list.forEach { error ->
+                                Text(
+                                    "الآية ${error.ayah} • الكلمة ${error.localWordIndex + 1} • المتوقع: ${error.expected} • سُمع: ${error.observed ?: "—"} • صُحح بـ: ${error.correctedWith ?: "—"}",
+                                    color = Color(0xFF6E4B25), style = MaterialTheme.typography.bodySmall,
+                                    textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
                     }
+                    if (groups.size > errN) TextButton(onClick = { errAll = !errAll }) { Text(if (errAll) "إخفاء" else "عرض كل السور (${groups.size})") }
                 }
             }
             Spacer(Modifier.height(10.dp))

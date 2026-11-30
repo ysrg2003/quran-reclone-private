@@ -70,5 +70,8 @@ object HistoryRowsPref {
     const val DEFAULT = 4
     private fun p(c: Context) = c.getSharedPreferences("history_view", Context.MODE_PRIVATE)
     fun get(c: Context): Int = p(c).getInt("rows", DEFAULT).coerceIn(1, 100)
+    /** v25.59 (user 38940327): corrected words are grouped by surah; this many surahs are kept (default 4, adjustable). */
+    fun getErrors(c: Context): Int = p(c).getInt("error_surahs", DEFAULT).coerceIn(1, 114)
+    fun setErrors(c: Context, n: Int) { p(c).edit().putInt("error_surahs", n.coerceIn(1, 114)).apply() }
     fun set(c: Context, n: Int) { p(c).edit().putInt("rows", n.coerceIn(1, 100)).apply() }
 }

@@ -50,3 +50,17 @@ class SaveMarksTest {
         org.junit.Assert.assertEquals(4, read.size)
     }
 }
+
+class CorrectedErrorGroupsTest {
+    private fun e(id: String, surah: Int, t: Long) = CorrectedRecitationError(id, surah, 1, 0, "x", null, null, CorrectionKind.WRONG_WORD, t)
+
+    @org.junit.Test fun groupsBySurahNewestFirstAndKeepsNewestSurahsWithAllTheirWords() {
+        val all = listOf(e("a", 2, 1), e("b", 2, 2), e("c", 3, 3), e("d", 4, 4), e("f", 5, 5), e("g", 6, 6), e("h", 2, 7))
+        val g = CorrectedErrorGroups.bySurah(all)
+        org.junit.Assert.assertEquals(listOf(2, 6, 5, 4, 3), g.map { it.first })
+        org.junit.Assert.assertEquals(3, g[0].second.size)
+        val kept = CorrectedErrorGroups.keepNewestSurahs(all, 4)
+        org.junit.Assert.assertEquals(setOf(2, 6, 5, 4), kept.map { it.surah }.toSet())
+        org.junit.Assert.assertEquals(6, kept.size)
+    }
+}
