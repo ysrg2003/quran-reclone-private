@@ -9,6 +9,15 @@ Recitations are streamed or downloaded from Quran Foundation audio hosts. Recite
 Mahmoud Khalil Al-Husary (Murattal and Muallim), Mishari Rashid al-Afasy, Abdur-Rahman as-Sudais, Saud ash-Shuraym, Abu Bakr al-Shatri, Hani ar-Rifai, Mohamed al-Tablawi, AbdulBaset AbdulSamad (Murattal and Mujawwad), Mohamed Siddiq al-Minshawi (Murattal and Mujawwad).
 Downloaded audio stays in the app's private storage and is removed when you delete it.
 
+## Bundled Husary word timings | توقيت كلمات الحصري المضمَّن
+The app bundles one data file: `app/src/main/assets/quran/audio_timing/Husary_Murattal.json` (about 6 MB). It holds pre-measured word timing windows for Mahmoud Khalil Al-Husary's ayah-by-ayah Murattal recording. It is used only when Husary is the chosen reciter and only to play a correction (tasmi') clip of exactly one word; for any other reciter the timings come from the Quran Foundation API, and playback highlighting always uses the API rows.
+
+Where it came from: built by the app owner from the Quranic Universal Library (QUL, https://qul.tarteel.ai), recitation resource 112, recitation id 20, segments endpoint https://qul.tarteel.ai/api/v1/audio/ayah_segments/20. The matching audio is served from https://audio-cdn.tarteel.ai/quran/husary. Those fields are recorded inside the file itself, so future work can trace it without guessing.
+
+Terms, stated plainly: this is third-party timing data derived from a specific recording. It is not Quran Foundation Content and is not covered by the Quran Foundation Developer Terms. QUL and Tarteel publish it as an open resource for Quran applications, and the app credits both here. Rights in the recording itself belong to the reciter and the publisher; the app does not rehost the audio, it streams or downloads it from their hosts. No written permission specific to this app has been obtained from QUL or Tarteel. If either asks for the file to be removed, delete it and correction falls back to the API rows.
+
+History: the file was present in approved-010, removed in v11 as part of the licensing cleanup, and restored in v17 by the owner's decision on 1 December 2026 because correction timing regressed without it.
+
 ## Tafsir | التفاسير
 Provided through the Quran Foundation API, by book and author:
 No tafsir text is bundled in the app. When the app's own content host is configured, tafsir and the page layout are downloaded from it; it is built from Quran Foundation Content Sync. Tafsir is requested from the Quran Foundation API and kept on the device. Copies older than 7 days are refreshed from the API in the background; if the refresh fails, the old copy stays until it succeeds. The downloaded Quran Foundation page layout follows the same rule.

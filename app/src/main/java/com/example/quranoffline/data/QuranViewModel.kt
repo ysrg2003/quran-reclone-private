@@ -306,6 +306,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                     val metadataDeferred = async(Dispatchers.IO) { metadataRepository.load() }
                     val layoutDeferred = async(Dispatchers.IO) { WordReferenceLayout.load(context) }
                     val pronunciationDeferred = async(Dispatchers.IO) { PronunciationReference.load(context) }
+                    // v17: the measured Husary windows bundled in the APK (approved-010 behaviour) load with the other assets.
+                    async(Dispatchers.IO) { runCatching { timingRepository.loadBundled(context) } }.await()
                     LoadedAssetInputs(
                         allAyahs = allAyahsDeferred.await(),
                         metadata = metadataDeferred.await(),
