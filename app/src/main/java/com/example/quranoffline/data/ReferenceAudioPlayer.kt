@@ -316,18 +316,39 @@ class ReferenceAudioPlayer(private val context: Context) {
                 mainHandler.post{if(ticket==audioGeneration){resolved.onSuccess{url->
                     // API ayah files and physical word files are played completely.
                     // Old estimated offsets never apply to a different recording.
-                    playResolvedDataSource(url,null,null,onFinished,fallback)
+                    playResolvedDataSource(url,null,null,onFinished,ayahFallback(source,onFinished)?:fallback)
                 }.onFailure{e->
                     // v25.18: log the exact reason (class, message, source reference) and fall back to the ayah-file clip when one is available.
                     val why="${e.javaClass.simpleName}: ${e.message?.take(160)} src=${source.substringBefore('?')}"
                     android.util.Log.e("QuranAudio","audio resolve failed $why")
                     lastAudioError=why
                     if(fallback!=null){android.widget.Toast.makeText(context,"تعذر صوت الكلمة المستقل؛ يُشغَّل مقطعها من ملف الآية. ($why)",android.widget.Toast.LENGTH_LONG).show();fallback()}
-                    else{android.widget.Toast.makeText(context,"تعذر جلب الصوت من Quran.com. تحقق من الإنترنت وحاول مجددًا. ($why)",android.widget.Toast.LENGTH_LONG).show();onFinished()}}}}
+                    else{android.widget.Toast.makeText(context,"الصوت غير متاح الآن. تحقق من الإنترنت وحاول مجددًا.",android.widget.Toast.LENGTH_LONG).show();onFinished()}}}}
             }
             return
         }
         playResolvedDataSource(source,assetPath,segment,onFinished)
+    }
+
+    /** v18: an ayah played from the built-in direct URL falls back to the Quran Foundation metadata API once, then stops with a clear message. */
+    private fun ayahFallback(source:String,onFinished:()->Unit):(() -> Unit)? = runCatching{
+        val u=java.net.URI(source)
+        if(u.host!="ayah") null else ({ retryAyahViaApi(source,onFinished) })
+    }.getOrNull()
+
+    private fun retryAyahViaApi(source:String,onFinished:()->Unit){
+        audioTask=audioWorker.submit{
+            val r=runCatching{QuranComAudio.resolveViaApi(source)}
+            mainHandler.post{
+                r.onSuccess{url->playResolvedDataSource(url,null,null,onFinished)}
+                 .onFailure{e->
+                    lastAudioError="${e.javaClass.simpleName}: ${e.message?.take(160)}"
+                    android.util.Log.e("QuranAudio","api fallback failed $lastAudioError")
+                    android.widget.Toast.makeText(context,"الصوت غير متاح الآن. تحقق من الإنترنت وحاول مجددًا.",android.widget.Toast.LENGTH_LONG).show()
+                    onFinished()
+                 }
+            }
+        }
     }
 
     private fun localWordFile(source:String):java.io.File?=runCatching{

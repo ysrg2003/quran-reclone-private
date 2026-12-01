@@ -69,6 +69,9 @@ fun ReciterPicker(onChanged: () -> Unit = {}, dark: Boolean = false, pageAyahs: 
     }
 }
 
+/** v18: one-shot request from the first-launch advice dialog to open the word-download part of the download settings. */
+object WordPackPrompt { @Volatile var openWordSection = false }
+
 /** Settings > Download settings. Optional per-reciter offline ayah audio; streaming remains the default. */
 @Composable
 fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
@@ -78,6 +81,7 @@ fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
     val rev by mgr.revision.collectAsState()
     val meas by mgr.measureStatus.collectAsState()
     var wifi by remember { mutableStateOf(mgr.wifiOnly) }
+    var autoW by remember { mutableStateOf(mgr.autoWords) }
     var expanded by remember { mutableStateOf(false) }
     var sel by rememberSaveable { mutableStateOf(listOf(1)) }
     var confirmAll by remember { mutableStateOf(false) }
@@ -104,7 +108,11 @@ fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
                 Switch(checked = wifi, onCheckedChange = { wifi = it; mgr.wifiOnly = it })
             }
             Text("الصوت: Quran.com / Quran Foundation، القارئ: ${rec.label}.", color = Color(0xFF66736C))
-            Text("ملاحظة: تنزيل صوت الكلمات غير مفعّل (نحو 4.4 جيغابايت تقديريًا)؛ النص مدمج أصلًا في التطبيق، وصوت الكلمة يبقى عبر الإنترنت.", color = Color(0xFF66736C))
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text("تنزيل صوت الكلمات تلقائيًا في الخلفية", Modifier.weight(1f))
+                Switch(checked = autoW, onCheckedChange = { autoW = it; mgr.autoWords = it })
+            }
+            Text("ملاحظة: صوت الكلمات اختياري وحجمه كبير (نحو 4 جيغابايت). التنزيل التلقائي متوقف افتراضيًا؛ النص مدمج أصلًا في التطبيق، وصوت الكلمة يُبثّ من الإنترنت عند الحاجة.", color = Color(0xFF66736C))
             OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء قائمة السور" else "اختيار السور للتنزيل") }
             if (expanded) SurahMultiPicker(suras, sel) { sel = it }
             if (expanded) SelectionGroupRow(

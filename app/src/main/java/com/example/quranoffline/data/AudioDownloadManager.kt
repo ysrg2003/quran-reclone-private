@@ -237,9 +237,15 @@ class AudioDownloadManager private constructor(private val context: Context) {
     }
     fun pauseBulk() { bulkCancel = true }
 
-    /** v25.20: on every app start, fetch the word audio pack (words_v2) in the background if it is incomplete, network is allowed (Wi-Fi-only setting respected) and space is enough.
-     *  Resumable: finished surahs are skipped and a surah download continues from the files already saved. */
+    /** v18: automatic background download of the whole word pack is off by default (about 3.75 GB and 77,430 requests per device).
+     *  It runs only when the owner turns it on in Settings; the manual buttons still download whatever the user picks. */
+    var autoWords: Boolean
+        get() = prefs.getBoolean("auto_words", false)
+        set(v) { prefs.edit().putBoolean("auto_words", v).apply() }
+
+    /** Resumable: finished surahs are skipped and a surah download continues from the files already saved. */
     fun autoStartWords() {
+        if (!autoWords) return
         if (_bulk.value.running) return
         if (!networkAllowed()) return
         val complete = (1..114).all { wordSurahSize(it) != null && wordStore.surahCount(it) > 0 }

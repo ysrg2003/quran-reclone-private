@@ -8,6 +8,28 @@ import org.json.JSONObject
 object QuranComAudio {
  const val AYAH_RECITATION_ID=6 // API catalog: Mahmoud Khalil Al-Husary, Murattal.
  const val API="https://api.quran.com/api/v4"
+ /** v18: every reciter's ayah files sit at one fixed directory plus SSSAAA.mp3 (checked live 2026-12-01 for all 12 reciters).
+  *  Playing an ayah therefore needs no metadata call; the Quran Foundation API stays as the fallback when a file is missing. */
+ private val ayahRoots=mapOf(
+  1 to "https://verses.quran.com/AbdulBaset/Mujawwad/mp3/",
+  2 to "https://verses.quran.com/AbdulBaset/Murattal/mp3/",
+  3 to "https://verses.quran.com/Sudais/mp3/",
+  4 to "https://verses.quran.com/Shatri/mp3/",
+  5 to "https://verses.quran.com/Rifai/mp3/",
+  6 to "https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/",
+  7 to "https://verses.quran.com/Alafasy/mp3/",
+  8 to "https://verses.quran.com/Minshawi/Mujawwad/mp3/",
+  9 to "https://verses.quran.com/Minshawi/Murattal/mp3/",
+  10 to "https://verses.quran.com/Shuraym/mp3/",
+  11 to "https://mirrors.quranicaudio.com/everyayah/Mohammad_al_Tablaway_128kbps/",
+  12 to "https://mirrors.quranicaudio.com/everyayah/Husary_Muallim_128kbps/",
+ )
+ /** Direct ayah file for the current reciter, or null when its root is unknown (then the API path is used). */
+ fun directAyahUrl(surah:Int,ayah:Int):String? {
+  require(surah in 1..114&&ayah>0)
+  val root=ayahRoots[Reciters.currentId]?:return null
+  return root+"%03d%03d.mp3".format(java.util.Locale.ROOT,surah,ayah)
+ }
  fun ayah(surah:Int,ayah:Int):String {require(surah in 1..114&&ayah>0);return "quranapi://ayah/$surah/$ayah"}
  fun word(surah:Int,ayah:Int,index:Int,text:String,count:Int):String {require(index>=0);return "quranapi://word/$surah/$ayah/${index+1}?count=$count&text="+java.net.URLEncoder.encode(text,"UTF-8")}
  // Waqf/pause marks and the spaces the API puts before them are not part of the word identity.
@@ -22,8 +44,39 @@ object QuranComAudio {
  val wordCountMismatch=setOf("2:181","8:6","13:37","15:7","27:20","36:22","37:130")
  fun isReference(source:String)=source.startsWith("quranapi://")
  private fun read(path:String):JSONObject {
-  val c=URI(API+path).toURL().openConnection()as HttpURLConnection
-  try{c.connectTimeout=5000;c.readTimeout=8000;c.setRequestProperty("Accept","application/json");check(c.responseCode==200){"HTTP ${c.responseCode} $path"};val raw=c.inputStream.bufferedReader().use{it.readText()};require(raw.length<=2000000);return JSONObject(raw)}finally{c.disconnect()}
+  var attempt=0
+  while(true){
+   val c=URI(API+path).toURL().openConnection()as HttpURLConnection
+   try{
+    c.connectTimeout=5000;c.readTimeout=8000;c.setRequestProperty("Accept","application/json")
+    val code=c.responseCode
+    // v18: honour 429/503 with Retry-After instead of failing the play, as the downloader already does.
+    if((code==429||code==503)&&attempt<2){
+     attempt++
+     val wait=(c.getHeaderField("Retry-After")?.trim()?.toLongOrNull()?:(1L shl attempt)).coerceIn(1,20)
+     c.disconnect();Thread.sleep(wait*1000);continue
+    }
+    check(code==200){"HTTP $code $path"}
+    val raw=c.inputStream.bufferedReader().use{it.readText()};require(raw.length<=2000000);return JSONObject(raw)
+   } finally { runCatching{c.disconnect()} }
+  }
+ }
+ /** The Quran Foundation metadata lookup for one ayah. This is the fallback path. */
+ fun resolveAyahViaApi(surah:Int,ayah:Int):String {
+  require(surah in 1..114&&ayah>0)
+  val key="$surah:$ayah"
+  val root=read("/recitations/${Reciters.currentId}/by_ayah/$key");val rows=root.getJSONArray("audio_files");require(rows.length()==1);val row=rows.getJSONObject(0);require(row.getString("verse_key")==key)
+  return media(row.getString("url"),"https://verses.quran.com/")
+ }
+ /** Resolve a reference through the API only, ignoring the direct roots (used after a direct file fails). */
+ fun resolveViaApi(source:String):String {
+  if(!isReference(source))return source
+  val u=URI(source);val parts=u.path.trim('/').split('/');val surah=parts[0].toInt();val ayah=parts[1].toInt();require(surah in 1..114&&ayah>0)
+  return when(u.host){
+   "ayah"->{require(parts.size==2);resolveAyahViaApi(surah,ayah)}
+   "word"->resolve(source)
+   else->error("Unknown audio reference")
+  }
  }
  fun media(value:String,base:String):String {
   val uri=URI(if(value.startsWith("//"))"https:$value"else value).let{if(it.isAbsolute)it else URI(base).resolve(it)}
@@ -35,7 +88,7 @@ object QuranComAudio {
   val u=URI(source);val parts=u.path.trim('/').split('/');val surah=parts[0].toInt();val ayah=parts[1].toInt();require(surah in 1..114&&ayah>0)
   val key="$surah:$ayah"
   return when(u.host){
-   "ayah"->{require(parts.size==2);val root=read("/recitations/${Reciters.currentId}/by_ayah/$key");val rows=root.getJSONArray("audio_files");require(rows.length()==1);val row=rows.getJSONObject(0);require(row.getString("verse_key")==key);media(row.getString("url"),"https://verses.quran.com/")}
+   "ayah"->{require(parts.size==2);directAyahUrl(surah,ayah)?:resolveAyahViaApi(surah,ayah)}
    "word"->{require(parts.size==3);val position=parts[2].toInt()
     // v25.19: no API call at play time. The word file name is fixed (wbw/SSS_AAA_WWW.mp3, numbered by position) and the app's own word count equals the API's for all
     // ayahs except the 7 in wordCountMismatch (checked against all 114 chapters). The API round trip stalled ~45 s on the user's network.

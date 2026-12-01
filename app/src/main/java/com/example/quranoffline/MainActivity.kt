@@ -220,6 +220,11 @@ private fun QuranOfflineApp(
     var showSettings by remember { mutableStateOf(false) }
     var showGoTo by remember { mutableStateOf(false) }
     var showLegalNotices by rememberSaveable { mutableStateOf(false) }
+    // v18: on the very first launch only, advise (do not force) the word-pack download; its button opens Settings > Download settings at the word section.
+    val firstRunCtx = LocalContext.current
+    val firstRunPrefs = remember { firstRunCtx.getSharedPreferences("quran_first_run", android.content.Context.MODE_PRIVATE) }
+    var showWordPackPrompt by remember { mutableStateOf(!firstRunPrefs.getBoolean("word_pack_prompt_done", false)) }
+    var settingsStartSection by remember { mutableStateOf<Int?>(null) }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Box(Modifier.fillMaxSize()) {
@@ -399,6 +404,24 @@ private fun QuranOfflineApp(
             onModeChange = viewModel::setMode, onDownload = viewModel::downloadCurrentSurah, onDeleteDownload = viewModel::deleteCurrentSurah,
             onUpdateCorrectionSettings = viewModel::updateCorrectionSettings, onResetCorrectionSettings = viewModel::resetCorrectionSettings,
             onShowLegalNotices = { showLegalNotices = true },
+            startSection = settingsStartSection, onStartSectionUsed = { settingsStartSection = null },
+        )
+        if (showWordPackPrompt) AlertDialog(
+            onDismissRequest = { firstRunPrefs.edit().putBoolean("word_pack_prompt_done", true).apply(); showWordPackPrompt = false },
+            title = { Text("تنزيل صوت الكلمات (اختياري)") },
+            text = { Text("صوت الكلمة الواحدة يُبثّ من الإنترنت عند الحاجة. تنزيل حزمة الكلمات مسبقًا (نحو 4 جيجابايت) يجعل التصحيح أسرع، خصوصًا إذا كان الإنترنت بطيئًا، ويعمل دون اتصال. التنزيل غير إلزامي، والتطبيق يعمل بدونه، ويمكنك حذفه في أي وقت من إعدادات التنزيل.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    firstRunPrefs.edit().putBoolean("word_pack_prompt_done", true).apply()
+                    WordPackPrompt.openWordSection = true
+                    settingsStartSection = 4
+                    showWordPackPrompt = false
+                    showSettings = true
+                }) { Text("اذهب إلى إعدادات التنزيل") }
+            },
+            dismissButton = {
+                TextButton(onClick = { firstRunPrefs.edit().putBoolean("word_pack_prompt_done", true).apply(); showWordPackPrompt = false }) { Text("لاحقًا") }
+            },
         )
         if (showSearch) QuranSearchOverlay(
             state = state, viewModel = viewModel, onClose = { showSearch = false },
@@ -1954,11 +1977,21 @@ private fun SettingsScreen(
     onResetCorrectionSettings: () -> Unit,
     onShowLegalNotices: () -> Unit,
     modifier: Modifier = Modifier,
+    wordSectionRequest: Boolean = false,
 ) {
     val heading = Color(0xFF123F35)
+    // v18: the first-launch advice opens section 4 and scrolls straight to the word-audio card.
+    val settingsListState = rememberLazyListState()
+    LaunchedEffect(section, wordSectionRequest) {
+        if (section == 4 && wordSectionRequest) {
+            settingsListState.animateScrollToItem(2)
+            WordPackPrompt.openWordSection = false
+        }
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize().background(Color(0xFFF7F8F4)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        state = settingsListState,
     ) {
         when (section) {
             0 -> {
@@ -2025,8 +2058,11 @@ private fun SettingsLayer(
     onUpdateCorrectionSettings: ((CorrectionSettings) -> CorrectionSettings) -> Unit,
     onResetCorrectionSettings: () -> Unit,
     onShowLegalNotices: () -> Unit,
+    startSection: Int? = null,
+    onStartSectionUsed: () -> Unit = {},
 ) {
-    var section by remember { mutableStateOf<Int?>(null) }
+    var section by remember { mutableStateOf<Int?>(startSection) }
+    LaunchedEffect(Unit) { if (startSection != null) onStartSectionUsed() }
     androidx.activity.compose.BackHandler { if (section != null) section = null else onClose() }
     Column(Modifier.fillMaxSize().background(Color(0xFFF7F8F4))) {
         Surface(color = LocalAppearance.current.primary) {
@@ -2050,7 +2086,7 @@ private fun SettingsLayer(
                 }
             }
         } else {
-            SettingsScreen(state, sec, onModeChange, onDownload, onDeleteDownload, onUpdateCorrectionSettings, onResetCorrectionSettings, onShowLegalNotices)
+            SettingsScreen(state, sec, onModeChange, onDownload, onDeleteDownload, onUpdateCorrectionSettings, onResetCorrectionSettings, onShowLegalNotices, wordSectionRequest = WordPackPrompt.openWordSection)
         }
     }
 }
