@@ -21,6 +21,8 @@ No tafsir text is bundled in the app. Tafsir is requested from the Quran Foundat
 ## Quran text and font | النص والخط
 The Quran text follows the Madinah Mushaf data of the King Fahd Glorious Quran Printing Complex (KFGQPC). The font "KFGQPC HAFS Uthmanic Script" (version 2.0) is copyright 2010 King Fahd Glorious Quran Printing Complex, AlMadinah AlMunawarrah. It is used unmodified. The license text carried inside the font file allows free use, copying and distribution, and says the font may not be sold, modified, altered, translated, reverse engineered or reproduced, and that KFGQPC keeps full title and ownership.
 
+Owner decision (1 Dec 2026): the app owner chose to keep the KFGQPC font and the text, layout and pronunciation reference files prepared from KFGQPC Madinah Mushaf data as they are, unmodified. No written permission from KFGQPC has been obtained.
+
 ## Metadata | بيانات التنظيم
 Surah, juz and page structure data from Tanzil (https://tanzil.net), Creative Commons Attribution 3.0 (full text: LICENSE-CC-BY-3.0.txt).
 
