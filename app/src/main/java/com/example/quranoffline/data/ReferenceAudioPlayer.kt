@@ -64,16 +64,34 @@ class ReferenceTimingRepository {
 
     companion object {
         /**
-         * One window per canonical word: the first segment for word position 1..wordCount. Segments past the last word
-         * (ayah marker) are ignored. If any word has no segment the result is empty (no estimating or splitting).
+         * One window per canonical word, in order. The first segment for a word position wins, segments past the last
+         * word (ayah marker) are ignored, and a word with no segment takes the gap between its neighbours or, at the
+         * end of the ayah, a window as long as the previous one. Empty only when nothing usable is left (v16: a single
+         * missing word no longer drops the whole ayah, which QF does in a few ayahs around a pause mark).
          */
         fun fromSegments(segs: List<WordTimingRepository.Seg>, wordCount: Int): List<TimingSegment> {
             if (wordCount <= 0) return emptyList()
+            val byPos = HashMap<Int, WordTimingRepository.Seg>()
+            for (s in segs) if (s.wordPos in 1..wordCount && s.endMs > s.startMs) byPos.putIfAbsent(s.wordPos, s)
+            if (byPos.isEmpty()) return emptyList()
             val out = ArrayList<TimingSegment>(wordCount)
+            var prevEnd = 0
+            var prevDur = 0
             for (pos in 1..wordCount) {
-                val s = segs.firstOrNull { it.wordPos == pos } ?: return emptyList()
-                if (s.endMs < s.startMs) return emptyList()
-                out += TimingSegment(pos - 1, pos, s.startMs, s.endMs)
+                val s = byPos[pos]
+                if (s != null) {
+                    out += TimingSegment(pos - 1, pos, s.startMs, s.endMs)
+                    prevEnd = s.endMs; prevDur = s.endMs - s.startMs
+                } else {
+                    val next = (pos + 1..wordCount).firstNotNullOfOrNull { byPos[it] }
+                    val end = when {
+                        next != null && next.startMs > prevEnd -> next.startMs
+                        prevDur > 0 -> prevEnd + prevDur
+                        else -> prevEnd
+                    }
+                    out += TimingSegment(pos - 1, pos, prevEnd, end)
+                    prevEnd = end
+                }
             }
             return out
         }

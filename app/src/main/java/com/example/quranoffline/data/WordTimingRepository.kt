@@ -68,13 +68,52 @@ object WordTimingRepository {
             val out = HashMap<Int, List<Seg>>()
             for (i in 0 until verses.length()) {
                 val v = verses.getJSONObject(i); val seg = v.optJSONObject("audio")?.optJSONArray("segments") ?: continue
-                val l = ArrayList<Seg>()
-                for (j in 0 until seg.length()) { val a = seg.getJSONArray(j); if (a.length() >= 4) l.add(Seg(a.getInt(1), a.getInt(2), a.getInt(3))) }
-                out[v.getInt("verse_number")] = l
+                val rows = ArrayList<IntArray>(seg.length())
+                for (j in 0 until seg.length()) { val a = seg.getJSONArray(j); if (a.length() >= 4) rows.add(intArrayOf(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3))) }
+                out[v.getInt("verse_number")] = expand(rows)
             }
             if (out.isEmpty()) null else out
         }
     } catch (e: Exception) { null } // network failure is not cached
+
+    /**
+     * v16: turns Quran.Foundation `[startWord0, endWordExclusive, startMs, endMs]` rows into one window per word
+     * (1-based, in order). QF merges a word with the following pause into one row in a few ayahs; that window is
+     * split evenly across the words it covers, and a word missing between two known windows takes the gap between
+     * them. Only the reciter's own timings are used; nothing is estimated beyond a gap that the API left open.
+     */
+    fun expand(raw: List<IntArray>): List<Seg> {
+        val rows = ArrayList<Seg>(raw.size)
+        for (a in raw) {
+            if (a.size < 4) continue
+            val s = a[0]; val e = a[1]; val st = a[2]; val en = a[3]
+            if (e <= s || en <= st) continue
+            if (e - s == 1) { rows.add(Seg(s + 1, st, en)); continue }
+            for (w in s until e) {
+                val from = st + ((en - st).toLong() * (w - s) / (e - s)).toInt()
+                val to = st + ((en - st).toLong() * (w - s + 1) / (e - s)).toInt()
+                rows.add(Seg(w + 1, from, to))
+            }
+        }
+        rows.sortBy { it.wordPos }
+        val out = ArrayList<Seg>(rows.size)
+        var prev: Seg? = null
+        for (x in rows) {
+            val p = prev
+            if (p != null && x.wordPos <= p.wordPos) continue // repeated recitation: the first occurrence wins
+            if (p == null) {
+                if (x.wordPos > 1 && x.startMs > 0) {
+                    for (w in 1 until x.wordPos) out.add(Seg(w, x.startMs * (w - 1) / (x.wordPos - 1), x.startMs * w / (x.wordPos - 1)))
+                }
+            } else if (x.wordPos > p.wordPos + 1 && x.startMs > p.endMs) {
+                val n = x.wordPos - p.wordPos - 1
+                val gap = x.startMs - p.endMs
+                for (i in 1..n) out.add(Seg(p.wordPos + i, p.endMs + gap * (i - 1) / n, p.endMs + gap * i / n))
+            }
+            out.add(x); prev = x
+        }
+        return out
+    }
 
     /** Word being recited at [posMs]: the last word that has started (it stays lit through short gaps); null before the first word. */
     fun wordAt(segs: List<Seg>, posMs: Int): Int? = segs.lastOrNull { it.startMs <= posMs }?.wordPos
