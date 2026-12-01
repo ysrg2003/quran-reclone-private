@@ -1,5 +1,5 @@
 // Quran Foundation Content Sync -> static JSON for the app. Needs QF_CLIENT_ID and QF_CLIENT_SECRET (never printed, never written to output).
-// Usage: node sync.mjs OUT_DIR   (env: QF_ENV=prelive|production, QF_SCOPE, QF_TAFSIRS="16,90,94,93,14", QF_MUSHAF=1)
+// Usage: node sync.mjs OUT_DIR   (env: QF_ENV=prelive|production, QF_SCOPE, QF_TAFSIRS="16,90,94,93,14", QF_MUSHAF=2)
 import { mkdir, writeFile, rm } from 'node:fs/promises';
 import { tafsirBySurah, verseKeyById, mushafPages } from './transform.mjs';
 
@@ -13,7 +13,7 @@ const id = process.env.QF_CLIENT_ID, secret = process.env.QF_CLIENT_SECRET;
 if (!id || !secret) throw new Error('QF_CLIENT_ID and QF_CLIENT_SECRET are required');
 const out = process.argv[2] || 'out';
 const tafsirs = (process.env.QF_TAFSIRS || '16,90,94,93,14').split(',').map((x) => x.trim()).filter(Boolean);
-const mushaf = process.env.QF_MUSHAF || '1';
+const mushaf = process.env.QF_MUSHAF || '2';
 
 async function token() {
   const scopes = process.env.QF_SCOPE ? [process.env.QF_SCOPE] : ['content', 'content.sync.read content.tafsirs.read content.quran.read'];
@@ -21,7 +21,7 @@ async function token() {
   for (const scope of scopes) {
     const r = await fetch(`${env.oauth}/oauth2/token`, {
       method: 'POST',
-      headers: { Authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: { 'User-Agent': 'quran-reclone-sync/1.0', Authorization: 'Basic ' + Buffer.from(`${id}:${secret}`).toString('base64'), 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ grant_type: 'client_credentials', scope }),
     });
     if (r.ok) return (await r.json()).access_token;
@@ -33,10 +33,10 @@ async function token() {
 let access;
 async function api(path, tries = 4) {
   for (let i = 0; i < tries; i++) {
-    const r = await fetch(env.api + path, { headers: { 'x-auth-token': access, 'x-client-id': id } });
+    const r = await fetch(env.api + path, { headers: { 'User-Agent': 'quran-reclone-sync/1.0', 'x-auth-token': access, 'x-client-id': id } });
     if (r.status === 401 && i === 0) { access = await token(); continue; }
     if (r.status === 429 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, Number(r.headers.get('retry-after') || 2 ** i) * 1000)); continue; }
-    if (!r.ok) throw new Error(`${path} -> HTTP ${r.status}`);
+    if (!r.ok) throw new Error(`${path} -> HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
     return r.json();
   }
   throw new Error(`${path} -> gave up`);
@@ -45,8 +45,9 @@ async function api(path, tries = 4) {
 access = await token();
 // Content Sync bootstrap confirms which of the wanted resources are public right now; each returns a snapshot_url (the full current copy).
 const wanted = [...tafsirs.map((t) => `tafsirs:${t}`), `mushafs:${mushaf}`, 'quran_core:1'];
+const filter = `tafsirs:${tafsirs.join(',')}%3Bmushafs:${mushaf}%3Bquran_core:1`;
 const snaps = {};
-let url = `/resources/sync?bootstrap=true&resources=${wanted.join('%3B')}&per_page=100`;
+let url = `/resources/sync?bootstrap=true&resources=${filter}&per_page=100`;
 while (url) {
   const page = await api(url);
   for (const m of page.sync?.mutations || page.mutations || []) if (m.snapshot_url) snaps[`${m.resource_group}:${m.resource_id}`] = m.snapshot_url.replace(/^\/api\/v4/, '');

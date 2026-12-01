@@ -35,7 +35,7 @@ export function mushafPages(snapshot, keyById) {
     const key = keyById.get(r.verse_id);
     if (!key) throw new Error(`unknown verse_id ${r.verse_id}`);
     if (!byPage.has(r.page_number)) byPage.set(r.page_number, []);
-    byPage.get(r.page_number).push({ key, line: r.line_number, pos: r.position_in_line, vpos: r.position_in_verse, end: r.char_type_name === 'end' });
+    byPage.get(r.page_number).push({ key, line: r.line_number, pos: r.position_in_page ?? r.position_in_line, vpos: r.position_in_verse, end: r.char_type_name === 'end' });
   }
   const out = {};
   for (const [page, words] of byPage) {

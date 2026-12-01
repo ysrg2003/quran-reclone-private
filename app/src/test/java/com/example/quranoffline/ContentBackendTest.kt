@@ -36,7 +36,7 @@ class ContentBackendTest {
             ContentBackend.baseUrl = "https://example.test"
             assertTrue(ContentBackend.enabled)
             assertEquals("https://example.test/tafsir/16/2.json", ContentBackend.tafsirUrl(16, 2))
-            assertEquals("https://example.test/mushaf/1/604.json", ContentBackend.pageUrl(604))
+            assertEquals("https://example.test/mushaf/2/604.json", ContentBackend.pageUrl(604))
         } finally { ContentBackend.baseUrl = old }
     }
 }

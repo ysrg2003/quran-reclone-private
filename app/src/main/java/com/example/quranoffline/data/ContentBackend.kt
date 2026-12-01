@@ -8,7 +8,7 @@ import org.json.JSONObject
  * When it is configured, offline tafsir and the downloaded mushaf layout come from here and never from the regular API.
  */
 object ContentBackend {
-    const val MUSHAF_ID = 1
+    const val MUSHAF_ID = 2
     @Volatile var baseUrl: String = BuildConfig.CONTENT_BASE_URL.trim().trimEnd('/')
     val enabled: Boolean get() = baseUrl.isNotEmpty()
     fun tafsirUrl(book: Int, surah: Int) = "$baseUrl/tafsir/$book/$surah.json"

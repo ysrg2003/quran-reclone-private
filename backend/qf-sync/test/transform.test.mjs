@@ -16,7 +16,7 @@ test('tafsir: range row, empty rows dropped, sorted', () => {
 
 test('mushaf: words grouped by verse in reading order, end marker flagged', () => {
   const keys = verseKeyById({ records: [{ record_type: 'verse', id: 1, verse_key: '1:1' }, { record_type: 'verse', id: 2, verse_key: '1:2' }] });
-  const w = (verse_id, line, pos, end) => ({ record_type: 'mushaf_word', verse_id, page_number: 1, line_number: line, position_in_line: pos, position_in_verse: pos, char_type_name: end ? 'end' : 'word' });
+  const w = (verse_id, line, pos, end) => ({ record_type: 'mushaf_word', verse_id, page_number: 1, line_number: line, position_in_line: pos, position_in_page: pos, position_in_verse: pos, char_type_name: end ? 'end' : 'word' });
   const pages = mushafPages({ records: [w(2, 2, 1), w(1, 1, 2), w(1, 1, 1), w(1, 1, 3, true), w(2, 2, 2, true)] }, keys);
   assert.deepEqual(pages[1].verses, [
     { key: '1:1', words: [[1, 0], [1, 0], [1, 1]] },
