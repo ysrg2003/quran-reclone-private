@@ -276,9 +276,9 @@ fun QuranComLayoutSettingsCard() {
     val scope = rememberCoroutineScope()
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("ترتيب المصحف (صفحات وأسطر Quran.com)", fontWeight = FontWeight.Bold, color = Color(0xFF123F35))
-            Text("يُنزَّل ترتيب الصفحات والأسطر فقط من Quran.com (604 صفحة، نحو 8 ميغابايت من الإنترنت)، ويبقى نص الآيات هو نص التطبيق نفسه. يُنزَّل تلقائياً أول مرة عند توفر الإنترنت ويُحفظ داخل التطبيق ويُطبَّق دون إعادة تشغيل (عند عدم وجود تسميع أو تشغيل جارٍ). المصدر: Quran.com / Quran Foundation.", color = Color(0xFF66736C))
-            Text(if (installed) "الحالة: ترتيب Quran.com مُثبّت." else "الحالة: يُستخدم الترتيب المضمَّن (ملف Word).", fontWeight = FontWeight.Bold)
+            Text("ترتيب المصحف (صفحات وأسطر Quran Foundation)", fontWeight = FontWeight.Bold, color = Color(0xFF123F35))
+            Text("يُنزَّل ترتيب الصفحات والأسطر فقط من Quran Foundation (604 صفحة، نحو 8 ميغابايت من الإنترنت)، ويبقى نص الآيات هو نص التطبيق نفسه. يُنزَّل تلقائياً أول مرة عند توفر الإنترنت ويُحفظ داخل التطبيق ويُطبَّق دون إعادة تشغيل (عند عدم وجود تسميع أو تشغيل جارٍ). المصدر: Quran.com / Quran Foundation.", color = Color(0xFF66736C))
+            Text(if (installed) "الحالة: مُثبّت ترتيب الصفحات والأسطر المنزَّل من Quran Foundation." else "الحالة: يُستخدم الترتيب المضمَّن في التطبيق (من بيانات مصحف المدينة لمجمع الملك فهد، وليس من Quran Foundation).", fontWeight = FontWeight.Bold)
             if (progress in 0..603) Text("جارٍ التنزيل: ${progress} / 604")
             if (message.isNotEmpty()) Text(message)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
