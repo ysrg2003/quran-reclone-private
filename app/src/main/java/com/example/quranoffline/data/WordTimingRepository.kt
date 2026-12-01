@@ -19,11 +19,17 @@ object WordTimingRepository {
 
     /** Blocking (file/network): run off the main thread. Empty list = no word timings for this reciter/ayah. */
     fun get(store: AudioPackStore, reciterId: Int, surah: Int, ayah: Int): List<Seg> {
-        val k = "$reciterId:$surah"
-        cache[k]?.let { return it[ayah].orEmpty() }
-        val map = readFile(store, surah) ?: fetchSurah(reciterId, surah)?.also { saveIfDownloaded(store, surah, it) } ?: return emptyList()
-        cache[k] = map
+        val map = surahMap(store, reciterId, surah) ?: return emptyList()
         return map[ayah].orEmpty()
+    }
+
+    /** Whole-surah word segments of [reciterId] (file, else Quran Foundation API). Blocking. Null when unavailable. */
+    fun surahMap(store: AudioPackStore, reciterId: Int, surah: Int): Map<Int, List<Seg>>? {
+        val k = "$reciterId:$surah"
+        cache[k]?.let { return it }
+        val map = readFile(store, surah) ?: fetchSurah(reciterId, surah)?.also { saveIfDownloaded(store, surah, it) } ?: return null
+        cache[k] = map
+        return map
     }
 
     /** Called by the downloader after a surah's audio is complete. Best effort; returns true when timings are stored. */

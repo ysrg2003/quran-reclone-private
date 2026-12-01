@@ -1,0 +1,132 @@
+# Credits | الشكر والمصادر
+
+## Quran data | بيانات القرآن
+Quran data provided by Quran Foundation (https://quran.foundation, API https://api.quran.com).
+Fetched at run time from the Quran Foundation API and audio hosts: ayah audio, word-by-word audio, word timing, tafsir texts and mushaf page layout. Used under the Quran Foundation Developer Terms (https://api-docs.quran.foundation/legal/developer-terms/). The Quran text is shown unmodified.
+
+## Reciters | القراء
+Recitations are streamed or downloaded from Quran Foundation audio hosts. Reciters offered:
+Mahmoud Khalil Al-Husary (Murattal and Muallim), Mishari Rashid al-Afasy, Abdur-Rahman as-Sudais, Saud ash-Shuraym, Abu Bakr al-Shatri, Hani ar-Rifai, Mohamed al-Tablawi, AbdulBaset AbdulSamad (Murattal and Mujawwad), Mohamed Siddiq al-Minshawi (Murattal and Mujawwad).
+Downloaded audio stays in the app's private storage and is removed when you delete it.
+
+## Tafsir | التفاسير
+Provided through the Quran Foundation API, by book and author:
+- التفسير الميسر (At-Tafsir al-Muyassar), King Fahd Glorious Quran Printing Complex
+- الجامع لأحكام القرآن (Al-Jami li-Ahkam al-Quran), al-Qurtubi
+- معالم التنزيل (Ma'alim at-Tanzil), al-Baghawi
+- التفسير الوسيط (At-Tafsir al-Wasit), Muhammad Sayyid Tantawi
+- تفسير القرآن العظيم (Tafsir al-Quran al-Azim), Ibn Kathir
+
+## Quran text and font | النص والخط
+The Quran text follows the Madinah Mushaf data of the King Fahd Glorious Quran Printing Complex (KFGQPC). The font "KFGQPC HAFS Uthmanic Script" (version 2.0) is copyright 2010 King Fahd Glorious Quran Printing Complex, AlMadinah AlMunawarrah. It is used unmodified. The license text carried inside the font file allows free use, copying and distribution, and says the font may not be sold, modified, altered, translated, reverse engineered or reproduced, and that KFGQPC keeps full title and ownership.
+
+## Metadata | بيانات التنظيم
+Surah, juz and page structure data from Tanzil (https://tanzil.net), Creative Commons Attribution 3.0 (full text: LICENSE-CC-BY-3.0.txt).
+
+## Speech recognition | التعرف على التلاوة
+Voice recitation uses the Android system speech recognizer (SpeechRecognizer). The installed speech service provider processes the audio and may need Internet. No speech model is bundled in this app.
+
+## App icon | الأيقونة
+Artwork provided by the app owner.
+
+## Libraries | المكتبات
+All libraries packaged in the app are licensed under the Apache License 2.0 (full text: LICENSE-APACHE-2.0.txt). Checked from the libraries' own published metadata (POM files) on 2026-12-01:
+- androidx.activity:activity 1.10.0
+- androidx.activity:activity-compose 1.10.0
+- androidx.activity:activity-ktx 1.10.0
+- androidx.annotation:annotation 1.8.1
+- androidx.annotation:annotation-experimental 1.4.1
+- androidx.annotation:annotation-jvm 1.8.1
+- androidx.arch.core:core-common 2.2.0
+- androidx.arch.core:core-runtime 2.2.0
+- androidx.autofill:autofill 1.0.0
+- androidx.collection:collection 1.4.4
+- androidx.collection:collection-jvm 1.4.4
+- androidx.collection:collection-ktx 1.4.4
+- androidx.compose.animation:animation 1.7.6
+- androidx.compose.animation:animation-android 1.7.6
+- androidx.compose.animation:animation-core 1.7.6
+- androidx.compose.animation:animation-core-android 1.7.6
+- androidx.compose.foundation:foundation 1.7.6
+- androidx.compose.foundation:foundation-android 1.7.6
+- androidx.compose.foundation:foundation-layout 1.7.6
+- androidx.compose.foundation:foundation-layout-android 1.7.6
+- androidx.compose.material3:material3 1.3.1
+- androidx.compose.material3:material3-android 1.3.1
+- androidx.compose.material:material-icons-core 1.7.6
+- androidx.compose.material:material-icons-core-android 1.7.6
+- androidx.compose.material:material-icons-extended 1.7.6
+- androidx.compose.material:material-icons-extended-android 1.7.6
+- androidx.compose.material:material-ripple 1.7.6
+- androidx.compose.material:material-ripple-android 1.7.6
+- androidx.compose.runtime:runtime 1.7.6
+- androidx.compose.runtime:runtime-android 1.7.6
+- androidx.compose.runtime:runtime-saveable 1.7.6
+- androidx.compose.runtime:runtime-saveable-android 1.7.6
+- androidx.compose.ui:ui 1.7.6
+- androidx.compose.ui:ui-android 1.7.6
+- androidx.compose.ui:ui-geometry 1.7.6
+- androidx.compose.ui:ui-geometry-android 1.7.6
+- androidx.compose.ui:ui-graphics 1.7.6
+- androidx.compose.ui:ui-graphics-android 1.7.6
+- androidx.compose.ui:ui-text 1.7.6
+- androidx.compose.ui:ui-text-android 1.7.6
+- androidx.compose.ui:ui-tooling-preview 1.7.6
+- androidx.compose.ui:ui-tooling-preview-android 1.7.6
+- androidx.compose.ui:ui-unit 1.7.6
+- androidx.compose.ui:ui-unit-android 1.7.6
+- androidx.compose.ui:ui-util 1.7.6
+- androidx.compose.ui:ui-util-android 1.7.6
+- androidx.compose:compose-bom 2024.12.01
+- androidx.concurrent:concurrent-futures 1.1.0
+- androidx.core:core 1.15.0
+- androidx.core:core-ktx 1.15.0
+- androidx.customview:customview-poolingcontainer 1.0.0
+- androidx.datastore:datastore 1.1.1
+- androidx.datastore:datastore-android 1.1.1
+- androidx.datastore:datastore-core 1.1.1
+- androidx.datastore:datastore-core-android 1.1.1
+- androidx.datastore:datastore-core-okio 1.1.1
+- androidx.datastore:datastore-core-okio-jvm 1.1.1
+- androidx.datastore:datastore-preferences 1.1.1
+- androidx.datastore:datastore-preferences-android 1.1.1
+- androidx.datastore:datastore-preferences-core 1.1.1
+- androidx.datastore:datastore-preferences-core-jvm 1.1.1
+- androidx.emoji2:emoji2 1.3.0
+- androidx.graphics:graphics-path 1.0.1
+- androidx.interpolator:interpolator 1.0.0
+- androidx.lifecycle:lifecycle-common 2.8.7
+- androidx.lifecycle:lifecycle-common-java8 2.8.7
+- androidx.lifecycle:lifecycle-common-jvm 2.8.7
+- androidx.lifecycle:lifecycle-livedata-core 2.8.7
+- androidx.lifecycle:lifecycle-process 2.8.7
+- androidx.lifecycle:lifecycle-runtime 2.8.7
+- androidx.lifecycle:lifecycle-runtime-android 2.8.7
+- androidx.lifecycle:lifecycle-runtime-compose 2.8.7
+- androidx.lifecycle:lifecycle-runtime-compose-android 2.8.7
+- androidx.lifecycle:lifecycle-runtime-ktx 2.8.7
+- androidx.lifecycle:lifecycle-runtime-ktx-android 2.8.7
+- androidx.lifecycle:lifecycle-viewmodel 2.8.7
+- androidx.lifecycle:lifecycle-viewmodel-android 2.8.7
+- androidx.lifecycle:lifecycle-viewmodel-ktx 2.8.7
+- androidx.lifecycle:lifecycle-viewmodel-savedstate 2.8.7
+- androidx.profileinstaller:profileinstaller 1.4.0
+- androidx.savedstate:savedstate 1.2.1
+- androidx.savedstate:savedstate-ktx 1.2.1
+- androidx.startup:startup-runtime 1.1.1
+- androidx.tracing:tracing 1.2.0
+- androidx.versionedparcelable:versionedparcelable 1.1.1
+- com.google.guava:listenablefuture 1.0
+- com.squareup.okio:okio 3.4.0
+- com.squareup.okio:okio-jvm 3.4.0
+- org.jetbrains.kotlin:kotlin-android-extensions-runtime 1.9.22
+- org.jetbrains.kotlin:kotlin-parcelize-runtime 1.9.22
+- org.jetbrains.kotlin:kotlin-stdlib 2.0.21
+- org.jetbrains.kotlin:kotlin-stdlib-common 2.0.21
+- org.jetbrains.kotlin:kotlin-stdlib-jdk7 1.8.20
+- org.jetbrains.kotlin:kotlin-stdlib-jdk8 1.8.20
+- org.jetbrains.kotlinx:kotlinx-coroutines-android 1.7.3
+- org.jetbrains.kotlinx:kotlinx-coroutines-bom 1.7.3
+- org.jetbrains.kotlinx:kotlinx-coroutines-core 1.7.3
+- org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm 1.7.3
+- org.jetbrains:annotations 23.0.0

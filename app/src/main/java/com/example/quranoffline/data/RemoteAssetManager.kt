@@ -12,8 +12,6 @@ class RemoteAssetManager(context: Context) {
     private val bundledAudioAssetRoot = "quran/audio/husary_aac"
 
     companion object {
-        /** QUL ayah-by-ayah Murattal Hafs recitation by Mahmoud Khalil Al-Husary. */
-        const val AYAH_AUDIO_BASE_URL = "https://audio-cdn.tarteel.ai/quran/husary"
         private const val CONNECT_TIMEOUT_MS = 20_000
         private const val READ_TIMEOUT_MS = 120_000
 

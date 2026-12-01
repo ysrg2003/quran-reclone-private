@@ -39,40 +39,45 @@ internal fun TimingSegment.withCorrectionPadding(
     )
 }
 
+/**
+ * Word timings of the current reciter's own ayah audio, taken from the Quran Foundation API segments
+ * (WordTimingRepository). Nothing is bundled in the APK. Filled per surah before playback or correction.
+ */
 class ReferenceTimingRepository {
-    @Volatile private var timings: Map<String, List<TimingSegment>> = emptyMap()
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, List<TimingSegment>>()
+    private val settled = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
-    fun update(json: String) {
-        val rows = if (json.trimStart().startsWith("[")) {
-            JSONArray(json)
-        } else {
-            JSONObject(json).getJSONArray("ayahs")
-        }
-        timings = buildMap {
-            for (i in 0 until rows.length()) {
-                val row = rows.getJSONObject(i)
-                val segmentsJson = row.getJSONArray("segments")
-                val segments = buildList(segmentsJson.length()) {
-                    for (j in 0 until segmentsJson.length()) {
-                        val segment = segmentsJson.getJSONArray(j)
-                        add(TimingSegment(segment.getInt(0), segment.getInt(1), segment.getInt(2), segment.getInt(3)))
-                    }
-                }
-                put("${row.getInt("surah")}:${row.getInt("ayah")}", segments)
+    private fun key(reciterId: Int, surah: Int) = "$reciterId:$surah"
+
+    fun forAyah(surah: Int, ayah: Int): List<TimingSegment> = cache["${Reciters.currentId}:$surah:$ayah"].orEmpty()
+
+    /** True when this surah was loaded for the current reciter, or a failed attempt is less than 30 s old (no retry loop). */
+    fun isSettled(surah: Int, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val t = settled[key(Reciters.currentId, surah)] ?: return false
+        return t == Long.MAX_VALUE || nowMs - t < 30_000L
+    }
+
+    fun putSurah(reciterId: Int, surah: Int, perAyah: Map<Int, List<TimingSegment>>?, nowMs: Long = System.currentTimeMillis()) {
+        if (perAyah != null) perAyah.forEach { (ayah, segs) -> cache["$reciterId:$surah:$ayah"] = segs }
+        settled[key(reciterId, surah)] = if (perAyah != null) Long.MAX_VALUE else nowMs
+    }
+
+    companion object {
+        /**
+         * One window per canonical word: the first segment for word position 1..wordCount. Segments past the last word
+         * (ayah marker) are ignored. If any word has no segment the result is empty (no estimating or splitting).
+         */
+        fun fromSegments(segs: List<WordTimingRepository.Seg>, wordCount: Int): List<TimingSegment> {
+            if (wordCount <= 0) return emptyList()
+            val out = ArrayList<TimingSegment>(wordCount)
+            for (pos in 1..wordCount) {
+                val s = segs.firstOrNull { it.wordPos == pos } ?: return emptyList()
+                if (s.endMs < s.startMs) return emptyList()
+                out += TimingSegment(pos - 1, pos, s.startMs, s.endMs)
             }
+            return out
         }
     }
-
-    fun forAyah(surah: Int, ayah: Int): List<TimingSegment> = timings["$surah:$ayah"].orEmpty()
-
-    fun loadBundled(context: Context, reciter: String = "Husary_Murattal") {
-        val json = context.assets.open("quran/audio_timing/$reciter.json")
-            .bufferedReader(Charsets.UTF_8)
-            .use { it.readText() }
-        update(json)
-    }
-
-    fun isReady(): Boolean = timings.isNotEmpty()
 }
 
 /** Plays a local file or streams a public URL without persisting the streamed media. */

@@ -414,13 +414,11 @@ private fun LegalNoticesDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
     val legalFiles = remember {
         listOf(
+            "CREDITS.md",
             "NOTICE.md",
-            "LEGAL_LICENSE_RESEARCH_2026-08-27.md",
-            "LEGAL_INDEPENDENT_SEARCH_ADDENDUM_2026-08-27.md",
-            "LEGAL_INDEPENDENT_SEARCH_NOTES_2026-08-27.md",
-            "LEGAL_GENERAL_PRINCIPLES_2026-08-27.md",
-            "README.md",
-            "MIT-quran-align.txt",
+            "PRIVACY.md",
+            "LICENSE-APACHE-2.0.txt",
+            "LICENSE-CC-BY-3.0.txt",
         )
     }
     val notices = remember(context, legalFiles) {

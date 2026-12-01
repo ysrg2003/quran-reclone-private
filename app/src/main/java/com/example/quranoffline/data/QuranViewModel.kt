@@ -306,8 +306,6 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                     val metadataDeferred = async(Dispatchers.IO) { metadataRepository.load() }
                     val layoutDeferred = async(Dispatchers.IO) { WordReferenceLayout.load(context) }
                     val pronunciationDeferred = async(Dispatchers.IO) { PronunciationReference.load(context) }
-                    val timingDeferred = async(Dispatchers.IO) { timingRepository.loadBundled(context) }
-                    timingDeferred.await()
                     LoadedAssetInputs(
                         allAyahs = allAyahsDeferred.await(),
                         metadata = metadataDeferred.await(),
@@ -541,7 +539,26 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         startReaderIndices(selected, "الآيات المحددة")
     }
 
+    /** Word timings come from the Quran Foundation segments of the current reciter, loaded per surah before use. */
+    private fun withTimings(surahs: Collection<Int>, then: () -> Unit) {
+        val need = surahs.distinct().filter { !timingRepository.isSettled(it) }
+        if (need.isEmpty()) { then(); return }
+        state.value = state.value.copy(notice = "جارٍ تحميل توقيتات القارئ…")
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { need.forEach { loadSurahTimings(it) } }
+            then()
+        }
+    }
+
+    private fun loadSurahTimings(surah: Int) {
+        val rid = Reciters.currentId
+        val map = WordTimingRepository.surahMap(AudioPackStore(getApplication(), rid), rid, surah)
+        val per = map?.let { m -> state.value.allAyahs.filter { it.surah == surah }.associate { it.ayah to ReferenceTimingRepository.fromSegments(m[it.ayah].orEmpty(), it.words.size) } }
+        timingRepository.putSurah(rid, surah, per)
+    }
+
     fun playOpeningBasmala(surah: Int) {
+        if (!timingRepository.isSettled(1)) { withTimings(listOf(1)) { playOpeningBasmala(surah) }; return }
         if (QuranPresentation.openingBasmalaForSurah(surah) == null) {
             state.value = state.value.copy(notice = "الفاتحة آيتها الأولى هي البسملة، والتوبة لا تُفتتح ببسملة مستقلة.")
             return
@@ -632,7 +649,10 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             state.value = state.value.copy(notice = "انتظر اكتمال تحميل النص والتوقيتات أولاً.")
             return
         }
-        val items = queueItemsWithBasmalas(ayahIndicesInMushafOrder(selected)).let { base -> if (repeat > 1) List(repeat.coerceAtMost(5)) { base }.flatten() else base }
+        val ordered = ayahIndicesInMushafOrder(selected)
+        val need = ordered.mapNotNull { state.value.allAyahs.getOrNull(it)?.surah } + 1
+        if (need.any { !timingRepository.isSettled(it) }) { withTimings(need) { startReaderIndices(selected, label, repeat) }; return }
+        val items = queueItemsWithBasmalas(ordered).let { base -> if (repeat > 1) List(repeat.coerceAtMost(5)) { base }.flatten() else base }
         if (items.isEmpty()) {
             state.value = state.value.copy(notice = if (state.value.mode == AssetMode.DOWNLOAD) "نزّل صوت الآيات المحددة أولاً، أو اختر وضع البث المباشر." else "لا توجد مقاطع صوتية صالحة للآيات المحددة.")
             return
@@ -665,6 +685,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             ReaderScope.PAGES -> state.value.allAyahs.indices.filter { it >= startIndex && metadata.ayah(state.value.allAyahs[it].surah, state.value.allAyahs[it].ayah)?.page == metadata.ayah(surah, ayah)?.page }
             ReaderScope.QURAN -> state.value.allAyahs.indices.filter { it >= startIndex }
         }
+        val need = selected.mapNotNull { state.value.allAyahs.getOrNull(it)?.surah } + 1
+        if (need.any { !timingRepository.isSettled(it) }) { withTimings(need) { startReader(scope, surah, ayah) }; return }
         val items = queueItemsWithBasmalas(selected)
         if (items.isEmpty()) {
             state.value = state.value.copy(notice = if (state.value.mode == AssetMode.DOWNLOAD) "نزّل صوت الموضع أولاً، أو اختر وضع البث المباشر." else "لا توجد مقاطع صوتية صالحة لهذا الموضع.")
@@ -1156,6 +1178,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun playOpeningBasmalaCorrection(request: CorrectionRequest) {
+        if (!timingRepository.isSettled(1)) { withTimings(listOf(1)) { playOpeningBasmalaCorrection(request) }; return }
         val sourceAyah = basmalaSourceAyah()
         val timings = timingRepository.forAyah(1, 1)
         val firstWord = sourceAyah?.let { TimingWordMapper.forWord(it, timings, request.localWordIndex) }
@@ -1395,6 +1418,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun playCorrection(request: CorrectionRequest) {
         val ayah = state.value.allAyahs.getOrNull(request.ayahIndex) ?: return finishCorrectionPlayback()
+        if (!timingRepository.isSettled(ayah.surah)) { withTimings(listOf(ayah.surah)) { playCorrection(request) }; return }
         val timings = timingRepository.forAyah(ayah.surah, ayah.ayah)
         val firstWord = TimingWordMapper.forWord(ayah, timings, request.localWordIndex)
             ?: run { finishCorrectionPlayback(); state.value = state.value.copy(notice = "تعذر تحديد مقطع الكلمة ${request.localWordIndex + 1} في ${ayah.surah}:${ayah.ayah} (لا توجد توقيتات)."); return }
