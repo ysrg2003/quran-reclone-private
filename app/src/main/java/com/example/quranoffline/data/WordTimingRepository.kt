@@ -9,7 +9,7 @@ import org.json.JSONObject
 
 /**
  * v25.11: per-word timings of the chosen reciter's own ayah files (Quran.Foundation verse audio segments).
- * One request per surah. They are saved next to the downloaded audio (AudioPackStore, NNN.timings.json), written at download time
+ * One request per surah. They are saved next to the downloaded audio (AudioPackStore, NNN.timings2.json; the old name is ignored so v16 re-reads the segments), written at download time
  * and also the first time a surah is played online, so the highlight works with no internet once audio is downloaded.
  */
 object WordTimingRepository {

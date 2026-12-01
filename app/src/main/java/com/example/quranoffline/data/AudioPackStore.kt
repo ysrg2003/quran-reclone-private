@@ -11,7 +11,7 @@ class AudioPackStore(private val root: File) {
 
     fun file(surah: Int, ayah: Int) = File(root, "%03d%03d.mp3".format(java.util.Locale.ROOT, surah, ayah))
     /** v25.11: word timings of a downloaded surah, stored with its audio (deleted with it). */
-    fun timingsFile(surah: Int) = File(root, "%03d.timings.json".format(java.util.Locale.ROOT, surah))
+    fun timingsFile(surah: Int) = File(root, "%03d.timings2.json".format(java.util.Locale.ROOT, surah))
     fun part(surah: Int, ayah: Int) = File(root, "%03d%03d.mp3.part".format(java.util.Locale.ROOT, surah, ayah))
     /** A file counts only when complete; partial downloads live in .part files. */
     fun localAyah(surah: Int, ayah: Int): File? = file(surah, ayah).takeIf { it.isFile && it.length() > 0 }
