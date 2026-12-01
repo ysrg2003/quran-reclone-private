@@ -11,7 +11,7 @@ Downloaded audio stays in the app's private storage and is removed when you dele
 
 ## Tafsir | التفاسير
 Provided through the Quran Foundation API, by book and author:
-No tafsir text is bundled in the app. Tafsir is requested from the Quran Foundation API and kept on the device for at most 7 days, then removed and fetched again.
+No tafsir text is bundled in the app. Tafsir is requested from the Quran Foundation API and kept on the device. Copies older than 7 days are refreshed from the API in the background; if the refresh fails, the old copy stays until it succeeds. The downloaded Quran Foundation page layout follows the same rule.
 - التفسير الميسر (At-Tafsir al-Muyassar), King Fahd Glorious Quran Printing Complex
 - الجامع لأحكام القرآن (Al-Jami li-Ahkam al-Quran), al-Qurtubi
 - معالم التنزيل (Ma'alim at-Tanzil), al-Baghawi

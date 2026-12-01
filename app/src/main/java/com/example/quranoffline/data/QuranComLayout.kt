@@ -197,8 +197,14 @@ object QuranComLayoutStore {
         revision.value = revision.value + 1
     }
     /** True when the first-launch download should run now: not installed, not opted out, at most one try per 6 hours. */
-    fun shouldAutoDownload(context: Context, nowMs: Long): Boolean =
-        !isInstalled(context) && !userChoseWord(context) && nowMs - prefs(context).getLong("lastAttemptMs", 0L) > 6L * 3600_000L
+    fun shouldAutoDownload(context: Context, nowMs: Long): Boolean {
+        val recentTry = nowMs - prefs(context).getLong("lastAttemptMs", 0L) <= 6L * 3600_000L
+        if (recentTry) return false
+        if (!isInstalled(context)) return !userChoseWord(context)
+        return isStale(context, nowMs)
+    }
+    /** Quran Foundation terms: refresh a stored copy at least every 7 days. The old copy stays in use until a new one is fully built and valid. */
+    fun isStale(context: Context, nowMs: Long): Boolean = file(context).let { it.isFile && nowMs - it.lastModified() > 7L * 24 * 3600_000L }
     fun markAttempt(context: Context, nowMs: Long) { prefs(context).edit().putLong("lastAttemptMs", nowMs).apply() }
 
     /** Returns the cached layout JSON, or null. Caller validates before use. */

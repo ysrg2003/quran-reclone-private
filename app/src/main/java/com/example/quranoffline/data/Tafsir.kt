@@ -117,7 +117,7 @@ object Tafsir {
 
     /** Download one surah: chapter request first (once), then single-ayah requests only for ayahs the chapter list did not give text for. Returns a status message; [requests] counts HTTP calls. */
     fun downloadSurah(dir: File, book: Int, surah: Int, ayahCount: Int, cancelled: () -> Boolean, networkOk: () -> Boolean, progress: (Int) -> Unit, requests: java.util.concurrent.atomic.AtomicInteger? = null): String {
-        purgeExpired(dir)
+        refreshStale(dir)
         fun have() = (1..ayahCount).count { File(dir, "t${book}_${surah}_$it.json").isFile }
         if (!File(dir, "c${book}_$surah.done").isFile) {
             if (!networkOk()) return "NO_NET"
@@ -136,18 +136,51 @@ object Tafsir {
         return "DONE"
     }
 
-    @Volatile private var purged = false
-    /** Quran Foundation terms: answers from the regular API may be kept for 1 week at most (longer needs Content Sync). Drop older files once per process. */
-    fun purgeExpired(dir: File?) {
-        if (purged || dir == null) return
-        purged = true
-        val limit = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
-        runCatching { dir.listFiles()?.forEach { if (it.isFile && it.lastModified() < limit) it.delete() } }
+    @Volatile private var refreshStarted = false
+    private const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
+    /**
+     * Quran Foundation terms: a stored copy must be refreshed at least every 7 days. Once per process, in the background: for every surah with files older than a week,
+     * fetch the current text and replace the old files with it. If the network or server fails, the old files stay in use and the next start tries again.
+     */
+    fun refreshStale(dir: File?) {
+        if (refreshStarted || dir == null) return
+        refreshStarted = true
+        Thread {
+            runCatching {
+                val limit = System.currentTimeMillis() - WEEK_MS
+                val stale = dir.listFiles { f -> f.isFile && f.lastModified() < limit && f.name.startsWith("t") && f.name.endsWith(".json") }?.toList().orEmpty()
+                val groups = stale.mapNotNull { f -> val p = f.name.removePrefix("t").removeSuffix(".json").split('_'); if (p.size == 3) Triple(p[0].toIntOrNull() ?: return@mapNotNull null, p[1].toIntOrNull() ?: return@mapNotNull null, p[2].toIntOrNull() ?: return@mapNotNull null) else null }
+                    .groupBy { it.first to it.second }
+                for ((bs, ayahs) in groups) {
+                    val (book, surah) = bs
+                    val tmp = File(dir.parentFile, "tafsir_refresh_${book}_$surah")
+                    tmp.deleteRecursively()
+                    if (fetchChapter(tmp, book, surah) < 0) { tmp.deleteRecursively(); return@runCatching }
+                    for ((_, _, a) in ayahs) {
+                        val name = "t${book}_${surah}_$a.json"
+                        val old = File(dir, name); val fresh = File(tmp, name)
+                        if (fresh.isFile) { old.writeText(fresh.readText()) }
+                        else when (val r = fetchRaw(book, surah, a)) { null -> { /* keep the old copy, try again at next start */ } else -> old.writeText(r) }
+                    }
+                    File(dir, "c${book}_$surah.done").takeIf { it.isFile }?.setLastModified(System.currentTimeMillis())
+                    tmp.deleteRecursively()
+                }
+            }
+        }.start()
+    }
+
+    /** Raw single-ayah answer to store: the response body, "ABSENT" for 404, or null on any failure (keep the old copy). */
+    private fun fetchRaw(book: Int, surah: Int, ayah: Int): String? {
+        val c = URI(url(book, surah, ayah)).toURL().openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 8000; c.readTimeout = 12000; c.setRequestProperty("Accept", "application/json")
+            when (c.responseCode) { 200 -> c.inputStream.bufferedReader().use { it.readText() }.let { raw -> if (parse(raw) is TafsirResult.Absent) "ABSENT" else raw }; 404 -> "ABSENT"; else -> null }
+        } catch (e: Exception) { null } finally { c.disconnect() }
     }
 
     /** Disk cache (Found and Absent only, never a failure). Blocking: call off the main thread. */
     fun fetch(cacheDir: File?, book: Int, surah: Int, ayah: Int): TafsirResult {
-        purgeExpired(cacheDir)
+        refreshStale(cacheDir)
         val f = cacheDir?.let { File(it, "t${book}_${surah}_$ayah.json") }
         if (f != null && f.isFile) runCatching { return if (f.readText() == "ABSENT") TafsirResult.Absent else parse(f.readText()) }
         val c = URI(url(book, surah, ayah)).toURL().openConnection() as HttpURLConnection
