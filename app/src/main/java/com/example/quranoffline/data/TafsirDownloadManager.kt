@@ -58,6 +58,6 @@ class TafsirDownloadManager private constructor(private val context: Context) {
 
     companion object {
         @Volatile private var inst: TafsirDownloadManager? = null
-        fun get(ctx: Context): TafsirDownloadManager = inst ?: synchronized(this) { inst ?: TafsirDownloadManager(ctx.applicationContext).also { inst = it } }
+        fun get(ctx: Context): TafsirDownloadManager = inst ?: synchronized(this) { inst ?: TafsirDownloadManager(ctx.applicationContext).also { inst = it; Tafsir.purgeExpired(File(ctx.applicationContext.filesDir, "tafsir")) } }
     }
 }

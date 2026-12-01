@@ -117,6 +117,7 @@ object Tafsir {
 
     /** Download one surah: chapter request first (once), then single-ayah requests only for ayahs the chapter list did not give text for. Returns a status message; [requests] counts HTTP calls. */
     fun downloadSurah(dir: File, book: Int, surah: Int, ayahCount: Int, cancelled: () -> Boolean, networkOk: () -> Boolean, progress: (Int) -> Unit, requests: java.util.concurrent.atomic.AtomicInteger? = null): String {
+        purgeExpired(dir)
         fun have() = (1..ayahCount).count { File(dir, "t${book}_${surah}_$it.json").isFile }
         if (!File(dir, "c${book}_$surah.done").isFile) {
             if (!networkOk()) return "NO_NET"
@@ -135,8 +136,18 @@ object Tafsir {
         return "DONE"
     }
 
+    @Volatile private var purged = false
+    /** Quran Foundation terms: answers from the regular API may be kept for 1 week at most (longer needs Content Sync). Drop older files once per process. */
+    fun purgeExpired(dir: File?) {
+        if (purged || dir == null) return
+        purged = true
+        val limit = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+        runCatching { dir.listFiles()?.forEach { if (it.isFile && it.lastModified() < limit) it.delete() } }
+    }
+
     /** Disk cache (Found and Absent only, never a failure). Blocking: call off the main thread. */
     fun fetch(cacheDir: File?, book: Int, surah: Int, ayah: Int): TafsirResult {
+        purgeExpired(cacheDir)
         val f = cacheDir?.let { File(it, "t${book}_${surah}_$ayah.json") }
         if (f != null && f.isFile) runCatching { return if (f.readText() == "ABSENT") TafsirResult.Absent else parse(f.readText()) }
         val c = URI(url(book, surah, ayah)).toURL().openConnection() as HttpURLConnection
