@@ -261,6 +261,14 @@ object QuranComLayoutStore {
     }
 
     private fun fetchPage(page: Int): QcPage {
+        if (ContentBackend.enabled) {
+            val bc = URL(ContentBackend.pageUrl(page)).openConnection() as HttpURLConnection
+            try {
+                bc.connectTimeout = 15000; bc.readTimeout = 30000
+                check(bc.responseCode == 200) { "content host HTTP ${bc.responseCode}" }
+                return ContentBackend.parsePage(bc.inputStream.bufferedReader().use { it.readText() })
+            } finally { bc.disconnect() }
+        }
         val url = URL("https://api.quran.com/api/v4/verses/by_page/$page?words=true&word_fields=line_number&per_page=50&fields=verse_key")
         val c = url.openConnection() as HttpURLConnection
         try {

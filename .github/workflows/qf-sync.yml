@@ -1,0 +1,30 @@
+name: Quran Foundation Content Sync
+# Builds the app's tafsir and mushaf-layout files from Quran Foundation Content Sync and publishes them to the owner's own Cloudflare Pages project.
+# The content is never committed to git and never kept as a build artifact. Secrets are set by the owner in the repository settings.
+on:
+  schedule:
+    - cron: '17 3 */3 * *'   # every 3 days, well inside QF's 7-day rule
+  workflow_dispatch: {}
+concurrency: qf-sync
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Test transforms
+        run: node --test backend/qf-sync/test/transform.test.mjs
+      - name: Sync from Quran Foundation
+        working-directory: backend/qf-sync
+        env:
+          QF_ENV: ${{ vars.QF_ENV || 'prelive' }}
+          QF_CLIENT_ID: ${{ secrets.QF_CLIENT_ID }}
+          QF_CLIENT_SECRET: ${{ secrets.QF_CLIENT_SECRET }}
+        run: node sync.mjs "$RUNNER_TEMP/qf-out"
+      - name: Publish to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@3 pages deploy "$RUNNER_TEMP/qf-out" --project-name "${{ vars.CF_PAGES_PROJECT || 'quran-content' }}" --branch main

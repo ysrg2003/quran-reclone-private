@@ -97,6 +97,7 @@ object Tafsir {
 
     /** One request for a whole surah. Entries with text become per-ayah cache files (verses = that ayah only; group members are resolved by [downloadSurah] with single-ayah requests). Returns entries written, or -1 on failure. */
     fun fetchChapter(dir: File, book: Int, surah: Int): Int {
+        if (ContentBackend.enabled) return fetchChapterBackend(dir, book, surah)
         val c = URI(chapterUrl(book, surah)).toURL().openConnection() as HttpURLConnection
         return try {
             c.connectTimeout = 8000; c.readTimeout = 20000; c.setRequestProperty("Accept", "application/json")
@@ -110,6 +111,23 @@ object Tafsir {
                 val f = File(dir, "t${book}_${surah}_$a.json")
                 if (f.isFile) continue
                 f.writeText(JSONObject().put("tafsir", JSONObject().put("verses", JSONObject().put(key, JSONObject())).put("text", text)).toString()); n++
+            }
+            File(dir, "c${book}_$surah.done").writeText("1"); n
+        } catch (e: Exception) { -1 } finally { c.disconnect() }
+    }
+
+    /** Backend mode: one file per surah from the owner's host. Writes per-ayah cache files; returns entries written or -1 (also on 404: not published yet, try again later). */
+    private fun fetchChapterBackend(dir: File, book: Int, surah: Int): Int {
+        val c = URI(ContentBackend.tafsirUrl(book, surah)).toURL().openConnection() as HttpURLConnection
+        return try {
+            c.connectTimeout = 8000; c.readTimeout = 20000
+            if (c.responseCode != 200) return -1
+            val rows = ContentBackend.parseTafsirRows(c.inputStream.bufferedReader().use { it.readText() })
+            dir.mkdirs(); var n = 0
+            for (row in rows) for ((a, content) in ContentBackend.rowToCacheFiles(row)) {
+                val f = File(dir, "t${book}_${surah}_$a.json")
+                if (f.isFile) continue
+                f.writeText(content); n++
             }
             File(dir, "c${book}_$surah.done").writeText("1"); n
         } catch (e: Exception) { -1 } finally { c.disconnect() }
@@ -160,6 +178,7 @@ object Tafsir {
                         val name = "t${book}_${surah}_$a.json"
                         val old = File(dir, name); val fresh = File(tmp, name)
                         if (fresh.isFile) { old.writeText(fresh.readText()) }
+                        else if (ContentBackend.enabled) old.writeText("ABSENT")
                         else when (val r = fetchRaw(book, surah, a)) { null -> { /* keep the old copy, try again at next start */ } else -> old.writeText(r) }
                     }
                     File(dir, "c${book}_$surah.done").takeIf { it.isFile }?.setLastModified(System.currentTimeMillis())
@@ -183,6 +202,13 @@ object Tafsir {
         refreshStale(cacheDir)
         val f = cacheDir?.let { File(it, "t${book}_${surah}_$ayah.json") }
         if (f != null && f.isFile) runCatching { return if (f.readText() == "ABSENT") TafsirResult.Absent else parse(f.readText()) }
+        if (ContentBackend.enabled) {
+            if (cacheDir == null) return TafsirResult.Failed
+            if (!File(cacheDir, "c${book}_$surah.done").isFile && fetchChapterBackend(cacheDir, book, surah) < 0) return TafsirResult.Failed
+            if (f != null && f.isFile) runCatching { return parse(f.readText()) }
+            f?.writeText("ABSENT")
+            return TafsirResult.Absent
+        }
         val c = URI(url(book, surah, ayah)).toURL().openConnection() as HttpURLConnection
         return try {
             c.connectTimeout = 8000; c.readTimeout = 12000; c.setRequestProperty("Accept", "application/json")
