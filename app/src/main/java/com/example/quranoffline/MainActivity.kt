@@ -1975,7 +1975,6 @@ private fun SettingsScreen(
             2 -> item { QuranComLayoutSettingsCard() }
             3 -> {
                 item { EngineCard() }
-                item { RecognitionEngineSettingsCard() }
             }
             4 -> {
                 item { AudioDownloadSettingsCard(state.metadata?.suras.orEmpty()) }
