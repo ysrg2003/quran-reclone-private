@@ -32,6 +32,9 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
     LaunchedEffect(anyRunning, expanded) { while (anyRunning || expanded) { kotlinx.coroutines.delay(1500); tick++ } }
     val counts by produceState(IntArray(115), bookId, rev, tick) { value = withContext(Dispatchers.IO) { mgr.countsBySurah(bookId) } }
     val used by produceState(0L, bookId, rev, tick) { value = withContext(Dispatchers.IO) { mgr.usedBytes(bookId) } }
+    var confirmBook by remember { mutableStateOf(false) }
+    val netTotal = remember(bookId) { MeasuredSizes.tafsirNetTotal(ctx, bookId) }
+    val diskTotal = remember(bookId) { MeasuredSizes.tafsirDiskTotal(ctx, bookId) }
     val done = suras.sumOf { counts[it.index] }
     val totalAyahs = suras.sumOf { it.ayahCount }
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
@@ -48,14 +51,19 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
             }
             book.gapNote?.let { Text("ملاحظة: $it", fontSize = 11.sp, color = Color(0xFF8A5A00)) }
             Text("المنزّل لهذا الكتاب: $done من $totalAyahs آية (${"%.1f".format(java.util.Locale.ROOT, used / 1048576.0)} ميغابايت). الآيات التي لا يوفر الـAPI تفسيرًا لها تُحتسب مفحوصة.", color = Color(0xFF66736C))
+            Text(if (netTotal != null && diskTotal != null) "حجم الكتاب كاملاً: تنزيل ${mb(netTotal)} من الإنترنت (مقاس فعليًا)، ويشغل نحو ${mb(diskTotal)} على الجهاز (تقدير من ملفات الخادم)." else "حجم هذا الكتاب غير متاح.", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { suras.forEach { s -> if (counts[s.index] < s.ayahCount) mgr.start(bookId, s.index, s.ayahCount) } }) { Text("تنزيل الكتاب كاملاً") }
+                OutlinedButton(onClick = { confirmBook = true }) { Text("تنزيل الكتاب كاملاً") }
                 if (anyRunning) OutlinedButton(onClick = { suras.forEach { mgr.pause(bookId, it.index) } }) { Text("إيقاف مؤقت للكل") }
             }
             OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء اختيار السور" else "اختيار السور للتنزيل") }
             if (expanded) SurahMultiPicker(suras, sel) { sel = it }
             if (expanded) SelectionGroupRow(
                 selected = suras.filter { it.index in sel },
+                sizeText = suras.filter { it.index in sel }.let { chosen ->
+                    val net = chosen.map { MeasuredSizes.tafsirNet(ctx, bookId, it.index) }; val disk = chosen.map { MeasuredSizes.tafsirDisk(ctx, bookId, it.index) }
+                    if (chosen.isEmpty()) "" else if (net.any { it == null } || disk.any { it == null }) "حجم المحدد غير متاح كاملاً." else "حجم المحدد: تنزيل ${mb(net.filterNotNull().sum())} (مقاس فعليًا)، ويشغل نحو ${mb(disk.filterNotNull().sum())} على الجهاز (تقدير). المساحة الحرة: ${mb(AudioDownloadManager.get(ctx).freeBytes())}."
+                },
                 running = suras.filter { it.index in sel }.count { (jobs[mgr.key(bookId, it.index)] ?: TafsirDownloadManager.JobState()).running },
                 complete = suras.filter { it.index in sel }.count { counts[it.index] >= it.ayahCount },
                 onStart = { suras.filter { it.index in sel && counts[it.index] < it.ayahCount }.forEach { mgr.start(bookId, it.index, it.ayahCount) } },
@@ -66,7 +74,7 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
                 val job = jobs[mgr.key(bookId, s.index)] ?: TafsirDownloadManager.JobState()
                 val have = counts[s.index]; val complete = have >= s.ayahCount
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("${s.index}. ${s.arabicName}", fontWeight = FontWeight.SemiBold)
+                    Text("${s.index}. ${s.arabicName}  (${MeasuredSizes.tafsirNet(ctx, bookId, s.index)?.let { mb(it) } ?: "حجم غير متاح"})", fontWeight = FontWeight.SemiBold)
                     Text(if (job.running) "$have/${s.ayahCount} آية، ${job.message}" else if (complete) "منزّلة بالكامل" else if (have > 0) "$have/${s.ayahCount} آية. ${job.message}" else job.message.ifBlank { "غير منزّلة" }, color = Color(0xFF66736C))
                     if (job.running && job.total > 0) LinearProgressIndicator(progress = { have.toFloat() / job.total }, Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -78,5 +86,23 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
             }
             if (used > 0) OutlinedButton(onClick = { mgr.deleteBook(bookId) }, Modifier.fillMaxWidth()) { Text("حذف تنزيلات هذا الكتاب") }
         }
+    }
+    if (confirmBook) {
+        val free = AudioDownloadManager.get(ctx).freeBytes()
+        val needDisk = diskTotal?.let { (it - used).coerceAtLeast(0) }
+        val enough = needDisk != null && free >= needDisk + 50L * 1024 * 1024
+        AlertDialog(onDismissRequest = { confirmBook = false },
+            title = { Text("تنزيل ${book.name} كاملاً؟") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (netTotal != null) "حجم التنزيل: ${mb(netTotal)} (مقاس فعليًا)" else "الحجم غير متاح لهذا الكتاب.")
+                    if (diskTotal != null) Text("يشغل على الجهاز: نحو ${mb(diskTotal)}")
+                    if (needDisk != null) Text("المتبقي بعد ما نُزِّل سابقًا: نحو ${mb(needDisk)}")
+                    Text("المساحة الحرة على الجهاز: ${mb(free)}")
+                    if (needDisk != null && !enough) Text("المساحة غير كافية (يلزم المتبقي + 50 ميغابايت احتياطي).", color = Color(0xFF9A3B3B))
+                }
+            },
+            confirmButton = { TextButton(enabled = enough || needDisk == null, onClick = { suras.forEach { s -> if (counts[s.index] < s.ayahCount) mgr.start(bookId, s.index, s.ayahCount) }; confirmBook = false }) { Text("ابدأ التنزيل") } },
+            dismissButton = { TextButton(onClick = { confirmBook = false }) { Text("إلغاء") } })
     }
 }

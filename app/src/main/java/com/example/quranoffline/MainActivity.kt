@@ -2017,6 +2017,63 @@ private fun SettingsScreen(
             else -> {
                 item {
                     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("ترتيلك: اقرأ وارتق ورتل", fontWeight = FontWeight.Bold, color = heading, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
+                            Text("الإصدار " + com.example.quranoffline.BuildConfig.VERSION_NAME, color = Color(0xFF66736C), textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                item {
+                    AboutCard("عن التطبيق", listOf(
+                        "هَذَا التَّطْبِيقُ صَدَقَةٌ جَارِيَةٌ عَنِّي وَعَنْ أَبِي وَأُمِّي، وَمَا أَصَبْتُ بِهِ فِيهِ فَمِنَ اللَّهِ، وَمَا أَخْطَأْتُ بِهِ فَمِنْ نَفْسِي وَمِنَ الشَّيْطَانِ.",
+                        "عَنْ أَبِي هُرَيْرَةَ رَضِيَ اللَّهُ عَنْهُ أَنَّ رَسُولَ اللَّهِ ﷺ قَالَ: «إِذَا مَاتَ الْإِنْسَانُ انْقَطَعَ عَنْهُ عَمَلُهُ إِلَّا مِنْ ثَلَاثَةٍ: إِلَّا مِنْ صَدَقَةٍ جَارِيَةٍ، أَوْ عِلْمٍ يُنْتَفَعُ بِهِ، أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ». رَوَاهُ مُسْلِمٌ (١٦٣١).",
+                        "وَلَا تَنْسَوْنَا مِنْ صَالِحِ دُعَائِكُمْ.",
+                    ), accentFirst = true)
+                }
+                item {
+                    AboutCard("سبب التسمية", listOf(
+                        "استنبطتُ اسمَ التطبيقِ من هذا الحديث:",
+                        "عَنْ عَبْدِ اللَّهِ بْنِ عَمْرِو بْنِ الْعَاصِ رَضِيَ اللَّهُ عَنْهُمَا، أَنَّ رَسُولَ اللَّهِ ﷺ قَالَ: «يُقَالُ لِصَاحِبِ الْقُرْآنِ: اقْرَأْ وَارْتَقِ وَرَتِّلْ كَمَا كُنْتَ تُرَتِّلُ فِي الدُّنْيَا، فَإِنَّ مَنْزِلَتَكَ عِنْدَ آخِرِ آيَةٍ تَقْرَؤُهَا».",
+                        "رَوَاهُ أَبُو دَاوُدَ (١٤٦٤) وَالتِّرْمِذِيُّ (٢٩١٤) وَالنَّسَائِيُّ فِي «السُّنَنِ الْكُبْرَى» (٨٠٥٦) وَأَحْمَدُ (٦٧٩٩)، وَحُكْمُهُ حَسَنٌ صَحِيحٌ.",
+                        "ومن «اقْرَأْ وَارْتَقِ وَرَتِّلْ» جاء اسم التطبيق: ترتيلك: اقرأ وارتق ورتل.",
+                    ))
+                }
+                item {
+                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("الكود المفتوح", fontWeight = FontWeight.Bold, color = heading)
+                            Text("شيفرة التطبيق كاملة مفتوحة المصدر: ليتعلم منها من شاء، ويصلح فيها من وجد خللًا، ويكمل المسيرة بعدي إن توقفت، فلا يتوقف التطبيق بتوقف صاحبه.", color = Color(0xFF36584B), textAlign = TextAlign.Right, lineHeight = 26.sp)
+                            val repoCtx = androidx.compose.ui.platform.LocalContext.current
+                            OutlinedButton(onClick = { runCatching { repoCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/ysrg2003/tarteelak"))) } }, modifier = Modifier.fillMaxWidth()) { Text("المستودع على GitHub") }
+                        }
+                    }
+                }
+                item {
+                    AboutCard("من أين جاء كل شيء في التطبيق", listOf(
+                        "نص القرآن: مصحف المدينة من بيانات مجمع الملك فهد لطباعة المصحف الشريف، محفوظ داخل التطبيق ويُعرض كما هو دون تعديل.",
+                        "الخط: خط KFGQPC HAFS Uthmanic Script الإصدار 2.0، حقوقه لمجمع الملك فهد، ونص رخصته داخل الملف يسمح بالاستخدام والنسخ والتوزيع ويمنع البيع والتعديل.",
+                        "تلاوات الآيات: تُبث أو تُنزَّل من مضيفات Quran Foundation مباشرة (verses.quran.com، mirrors.quranicaudio.com، audio.qurancdn.com). التطبيق لا يستضيف الصوت ولا يعيد توزيعه، والحق في التسجيلات للقراء ولناشريهم.",
+                        "القراء: الحصري (مرتل ومعلِّم)، العفاسي، السديس، الشريم، الشاطري، الرفاعي، الطبلاوي، عبد الباسط (مرتل ومجوَّد)، المنشاوي (مرتل ومجوَّد).",
+                        "صوت الكلمات: من Quran Foundation، ويُنزَّل على جهازك عند اختياره.",
+                        "توقيت الكلمات المستخدم في التصحيح: من Quran Foundation. وللحصري وحده ملف توقيت مضمَّن في التطبيق، مبني من Quranic Universal Library (qul.tarteel.ai)، وليس من محتوى Quran Foundation.",
+                        "مرجع النطق والكلمات الذي يقارن به التطبيق تلاوتك: ملفات مبنية من بيانات مصحف المدينة لمجمع الملك فهد.",
+                        "التفاسير: التفسير الميسر (مجمع الملك فهد)، الجامع لأحكام القرآن للقرطبي، معالم التنزيل للبغوي، التفسير الوسيط للطنطاوي، تفسير القرآن العظيم لابن كثير. تُطلب من Quran Foundation وتُحفظ على جهازك وتُحدَّث كل سبعة أيام.",
+                        "صفحات المصحف وتخطيطها: تخطيط 604 صفحات من Quran Foundation، يُنزَّل من مضيف التطبيق الذي يحدّث نسخة منه.",
+                        "بيانات السور والأجزاء والصفحات: من Tanzil برخصة CC BY 3.0.",
+                        "التعرف على صوتك في التسميع: محرك النظام على جهازك، ولا يمر صوتك بخادم لنا.",
+                        "المكونات البرمجية: كلها برخصة Apache 2.0، وقائمتها الكاملة داخل التطبيق.",
+                    ))
+                }
+                item {
+                    AboutCard("ما هو من عملنا", listOf(
+                        "شيفرة التطبيق كلها، وواجهته، وترتيب شاشاته وقوائمه، وبنية التطبيق الداخلية: مكتوبة في هذا المشروع، ومنشورة كاملة في المستودع (نحو 70 ملف Kotlin).",
+                        "ملفات البناء الآلي: في المستودع مجلد .github/workflows/build.yml؛ يبني التطبيق، ويشغّل الاختبارات، ويوقّع النسخة، ويتحقق من توقيعها. مفتاح التوقيع محفوظ كسرٍّ في إعدادات المستودع ولا يوجد في الشيفرة.",
+                        "الأيقونة: صمّمها صاحب التطبيق بنفسه باستخدام أداة ذكاء اصطناعي، وتُستخدم كما هي دون تعديل.",
+                        "إصلاح صوت الكلمات التي عليها علامة وقف: في واجهة Quran Foundation الرسمية يُرقَّم ملف صوت الكلمة بفجوة بعد كل علامة وقف، فلا يُعرف ملف الكلمة التي تليها. أصلحناه داخل التطبيق في QuranComAudio.kt: الدالة wordFileUrl تبني اسم الملف من موضع الكلمة لا من رقم الواجهة، والدالة normalizedWord تتجاهل علامات الوقف والمسافات التي تسبقها. ولأن المجلد القديم كان يحمل ملفات جُلبت من الروابط المُزاحة، انتقلت حزمة الكلمات إلى words_v2 في WordPack.kt.",
+                    ))
+                }
+                item {
+                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("قواعد البيانات في هذه النسخة", fontWeight = FontWeight.Bold)
                             Text("البسملة الافتتاحية عنصر مستقل لا يُحسب ضمن كلمات الآية، والحروف المقطعة تُطابق كلمة مرجعية واحدة مع وحدات نطق مستقلة.", color = Color(0xFF66736C))
@@ -2029,12 +2086,36 @@ private fun SettingsScreen(
                             Text("الحقوق وإشعارات المصادر", fontWeight = FontWeight.Bold, color = heading)
                             Text("تتضمن النسخة إشعاراً بالمكونات المفتوحة المصدر وملاحظات الأصول التي تحتاج إذناً خاصاً قبل النشر العام أو التجاري.", color = Color(0xFF66736C), textAlign = TextAlign.Right)
                             OutlinedButton(onClick = onShowLegalNotices, modifier = Modifier.fillMaxWidth()) { Text("عرض إشعارات المصادر") }
+                            Text("المصدر: بيانات القرآن والصوت من Quran Foundation (quran.foundation)، والتلاوات لقرّائها المذكورين في إعدادات التنزيل. التطبيق لا يعيد استضافة الصوت.", color = Color(0xFF66736C), textAlign = TextAlign.Right)
+                            val legalCtx = androidx.compose.ui.platform.LocalContext.current
+                            val legalBase = com.example.quranoffline.data.ContentBackend.baseUrl.ifBlank { "https://quran-content.pages.dev" }
+                            OutlinedButton(onClick = { runCatching { legalCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("$legalBase/privacy"))) } }, modifier = Modifier.fillMaxWidth()) { Text("سياسة الخصوصية (رابط عام)") }
+                            OutlinedButton(onClick = { runCatching { legalCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("$legalBase/terms"))) } }, modifier = Modifier.fillMaxWidth()) { Text("الشروط ومصدر المحتوى (رابط عام)") }
                         }
                     }
                 }
             }
         }
         if (state.notice.isNotBlank()) item { Text(state.notice, color = Color(0xFF36584B)) }
+    }
+}
+
+/** About screen: one card with a title and readable, right-aligned paragraphs. v19. */
+@Composable
+private fun AboutCard(title: String, lines: List<String>, accentFirst: Boolean = false) {
+    val heading = LocalAppearance.current.primary
+    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, fontWeight = FontWeight.Bold, color = heading)
+            lines.forEachIndexed { index, line ->
+                Text(
+                    line,
+                    color = if (accentFirst && index == 0) Color(0xFF36584B) else Color(0xFF4A5A52),
+                    textAlign = TextAlign.Right,
+                    lineHeight = 26.sp,
+                )
+            }
+        }
     }
 }
 

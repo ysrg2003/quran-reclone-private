@@ -32,7 +32,17 @@ private fun <T> pollBg(initial: T, everyMs: Long = 2500L, enabled: Boolean = tru
     return v
 }
 
-private fun mb(b: Long) = "%.1f ميغابايت".format(b / 1048576.0)
+internal fun mb(b: Long) = if (b >= 1073741824L) "%.2f جيجابايت".format(java.util.Locale.ROOT, b / 1073741824.0) else "%.1f ميغابايت".format(java.util.Locale.ROOT, b / 1048576.0)
+
+/** v19: the total of a selection before it starts: known sizes summed, how much is already on the device, and free space. Unknown items are said, never guessed. */
+internal fun selectionSizeText(sizes: List<Long?>, haveBytes: Long, free: Long): String {
+    if (sizes.isEmpty()) return ""
+    val known = sizes.filterNotNull(); val missing = sizes.size - known.size
+    val total = known.sum()
+    val remaining = (total - haveBytes).coerceAtLeast(0)
+    val base = if (missing == 0) "حجم المحدد: ${mb(total)} (مقاس فعليًا). المتبقي للتنزيل: ${mb(remaining)}." else "حجم المحدد: ${mb(total)} لـ ${known.size} من ${sizes.size} (الباقي غير متاح)."
+    return base + " المساحة الحرة: ${mb(free)}."
+}
 
 /** Compact reciter dropdown, shared by Settings and the reader screen. Selection is remembered. */
 @Composable
@@ -60,7 +70,8 @@ fun ReciterPicker(onChanged: () -> Unit = {}, dark: Boolean = false, pageAyahs: 
             com.example.quranoffline.data.Reciters.all.forEach { r ->
                 DropdownMenuItem(text = {
                     val st = stats[r.id]
-                    Text(if (st == null) r.label else r.label + " • منزّل ${st.first}%" + if (pageAyahs.isNotEmpty()) (if (st.second) " • الصفحة منزّلة" else " • الصفحة غير منزّلة") else "")
+                    val tot = mgrP.totalSize(r.id)?.let { " • الحجم الكلي ${mb(it)}" } ?: " • الحجم غير متاح"
+                    Text(if (st == null) r.label + tot else r.label + tot + " • منزّل ${st.first}%" + if (pageAyahs.isNotEmpty()) (if (st.second) " • الصفحة منزّلة" else " • الصفحة غير منزّلة") else "")
                 }, onClick = {
                     com.example.quranoffline.data.Reciters.select(ctx, r.id); selected = r.id; open = false; onChanged()
                 })
@@ -107,7 +118,7 @@ fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
                 Text("التنزيل عبر Wi-Fi فقط", Modifier.weight(1f))
                 Switch(checked = wifi, onCheckedChange = { wifi = it; mgr.wifiOnly = it })
             }
-            Text("الصوت: Quran.com / Quran Foundation، القارئ: ${rec.label}.", color = Color(0xFF66736C))
+            Text("مصدر الصوت وحقوقه: Quran Foundation (Quran.com)، والتلاوة للقارئ: ${rec.label}. تُنزَّل الملفات إلى تخزين التطبيق الخاص بطلبك فقط ولا تُعاد استضافتها.", color = Color(0xFF66736C))
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Text("تنزيل صوت الكلمات تلقائيًا في الخلفية", Modifier.weight(1f))
                 Switch(checked = autoW, onCheckedChange = { autoW = it; mgr.autoWords = it })
@@ -117,6 +128,7 @@ fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
             if (expanded) SurahMultiPicker(suras, sel) { sel = it }
             if (expanded) SelectionGroupRow(
                 selected = suras.filter { it.index in sel },
+                sizeText = selectionSizeText(suras.filter { it.index in sel }.map { mgr.surahSize(picked, it.index) }, suras.filter { it.index in sel }.sumOf { mgr.store(picked).surahBytes(it.index) }, mgr.freeBytes()),
                 running = suras.filter { it.index in sel }.count { (jobs[mgr.key(picked, it.index)] ?: AudioDownloadManager.JobState()).running },
                 complete = suras.filter { it.index in sel }.count { ayahCounts[it.index] == it.ayahCount },
                 onStart = { suras.filter { it.index in sel && ayahCounts[it.index] != it.ayahCount }.forEach { mgr.start(picked, it.index, it.ayahCount) } },
@@ -168,12 +180,13 @@ fun WordAudioSettingsCard(suras: List<QuranSuraMetadata>) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("صوت الكلمات (اختياري)", fontWeight = FontWeight.Bold, color = Color(0xFF123F35))
             Text("ملفات صوت كل كلمة من Quran.com، تُحفظ في تخزين التطبيق الخاص فقط. بدون تنزيل يبقى صوت الكلمة عبر الإنترنت كما كان. لا يُستخدم الملف المحلي إلا إذا طابقت الكلمة وعددها بيانات Quran.com.", color = Color(0xFF66736C))
-            Text("الحجم الكلي: ${mb(total)} ${if (exact) "(مقاس فعليًا)" else "(تقدير من عيّنة واحدة، ليس قياسًا فعليًا)"}. المنزّل الآن: ${mb(used)}.")
-            OutlinedButton(onClick = { mgr.measureWords(suras.map { it.index }) }, Modifier.fillMaxWidth()) { Text("قياس الأحجام الفعلية في الخلفية (${mgr.wordMeasured()}/114)") }
+            Text("الحجم الكلي: ${mb(total)} ${if (exact) "(مقاس فعليًا)" else "(تقدير غير مقاس: تعذّر تحميل جدول الأحجام)"}. المنزّل الآن: ${mb(used)}.")
+            OutlinedButton(onClick = { mgr.measureWords(suras.map { it.index }) }, Modifier.fillMaxWidth()) { Text("إعادة قياس الأحجام على هذا الجهاز (${mgr.wordMeasured()}/114)") }
             OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء قائمة السور" else "اختيار السور لتنزيل صوت الكلمات") }
             if (expanded) SurahMultiPicker(suras, sel) { sel = it }
             if (expanded) SelectionGroupRow(
                 selected = suras.filter { it.index in sel },
+                sizeText = selectionSizeText(suras.filter { it.index in sel }.map { mgr.wordSurahSizeKnown(it.index) }, suras.filter { it.index in sel }.sumOf { mgr.wordStore.surahBytes(it.index) }, mgr.freeBytes()),
                 running = suras.filter { it.index in sel }.count { (jobs[it.index] ?: AudioDownloadManager.JobState()).running },
                 complete = 0,
                 onStart = { suras.filter { it.index in sel }.forEach { mgr.startWords(it.index) } },
@@ -183,7 +196,7 @@ fun WordAudioSettingsCard(suras: List<QuranSuraMetadata>) {
             if (expanded) suras.filter { it.index in sel }.forEach { s ->
                 val job = jobs[s.index] ?: AudioDownloadManager.JobState()
                 val have = wordCounts[s.index]
-                val size = mgr.wordSurahSize(s.index)
+                val size = mgr.wordSurahSizeKnown(s.index)
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${s.index}. ${s.arabicName}  (${size?.let { mb(it) } ?: "حجم غير مقاس"})", fontWeight = FontWeight.SemiBold)
                     Text(if (job.running) "$have كلمة${if (job.total > 0) " من ${job.total}" else ""}، ${job.message}" else if (have > 0) "$have كلمة منزّلة. ${job.message}" else job.message.ifBlank { "غير منزّلة" }, color = Color(0xFF66736C))
@@ -285,7 +298,7 @@ fun QuranComLayoutSettingsCard() {
     Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("ترتيب المصحف (صفحات وأسطر Quran Foundation)", fontWeight = FontWeight.Bold, color = Color(0xFF123F35))
-            Text("يُنزَّل ترتيب الصفحات والأسطر فقط من Quran Foundation (604 صفحة، نحو 8 ميغابايت من الإنترنت)، ويبقى نص الآيات هو نص التطبيق نفسه. يُنزَّل تلقائياً أول مرة عند توفر الإنترنت ويُحفظ داخل التطبيق ويُطبَّق دون إعادة تشغيل (عند عدم وجود تسميع أو تشغيل جارٍ). المصدر: Quran.com / Quran Foundation.", color = Color(0xFF66736C))
+            Text("يُنزَّل ترتيب الصفحات والأسطر فقط من Quran Foundation (604 صفحة، ${com.example.quranoffline.data.MeasuredSizes.pagesBytes(ctx)?.let { "حجم التنزيل ${mb(it)} (مقاس فعليًا)" } ?: "الحجم غير متاح"})، ويبقى نص الآيات هو نص التطبيق نفسه. يُنزَّل تلقائياً أول مرة عند توفر الإنترنت ويُحفظ داخل التطبيق ويُطبَّق دون إعادة تشغيل (عند عدم وجود تسميع أو تشغيل جارٍ). المصدر: Quran.com / Quran Foundation.", color = Color(0xFF66736C))
             Text(if (installed) "الحالة: مُثبّت ترتيب الصفحات والأسطر المنزَّل من Quran Foundation." else "الحالة: يُستخدم الترتيب المضمَّن في التطبيق (من بيانات مصحف المدينة لمجمع الملك فهد، وليس من Quran Foundation).", fontWeight = FontWeight.Bold)
             if (progress in 0..603) Text("جارٍ التنزيل: ${progress} / 604")
             if (message.isNotEmpty()) Text(message)
@@ -358,9 +371,10 @@ fun SurahMultiPicker(suras: List<QuranSuraMetadata>, selected: List<Int>, onChan
 
 /** Group buttons and one overall progress bar for the selected surahs. Lives outside the picker, so progress is visible while it is closed. */
 @Composable
-fun SelectionGroupRow(selected: List<QuranSuraMetadata>, running: Int, complete: Int, onStart: () -> Unit, onPause: () -> Unit, onDelete: () -> Unit) {
+fun SelectionGroupRow(selected: List<QuranSuraMetadata>, running: Int, complete: Int, onStart: () -> Unit, onPause: () -> Unit, onDelete: () -> Unit, sizeText: String = "") {
     if (selected.isEmpty()) { Text("اختر سورة أو أكثر من القائمة أعلاه.", color = Color(0xFF66736C)); return }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (sizeText.isNotBlank()) Text(sizeText, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (running > 0) OutlinedButton(onClick = onPause) { Text("إيقاف المحدد") }
             else OutlinedButton(onClick = onStart) { Text(if (selected.size > 1) "تنزيل المحدد (${selected.size})" else "تنزيل المحدد") }

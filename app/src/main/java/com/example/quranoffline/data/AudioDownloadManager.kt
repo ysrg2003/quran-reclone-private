@@ -53,7 +53,7 @@ class AudioDownloadManager private constructor(private val context: Context) {
     /** Known size in bytes of one surah for a reciter, or null when not yet measured. */
     fun surahSize(reciter: Int, surah: Int): Long? =
         if (reciter == Reciters.DEFAULT_ID) AudioPackSizes.surah(surah)
-        else sizes.getLong("s_${reciter}_$surah", -1L).takeIf { it >= 0 }
+        else sizes.getLong("s_${reciter}_$surah", -1L).takeIf { it >= 0 } ?: MeasuredSizes.ayah(context, reciter, surah) // v19: shipped measured table
     fun totalSize(reciter: Int): Long? {
         if (reciter == Reciters.DEFAULT_ID) return AudioPackSizes.total
         var t = 0L
@@ -135,18 +135,21 @@ class AudioDownloadManager private constructor(private val context: Context) {
 
     /** Measured bytes of a surah's word files, or null. */
     fun wordSurahSize(s: Int): Long? = sizes.getLong("w_$s", -1L).takeIf { it >= 0 }
+    /** v19: size for display and space checks only: measured on this phone, else the shipped measured table. Completion logic keeps using [wordSurahSize]. */
+    fun wordSurahSizeKnown(s: Int): Long? = wordSurahSize(s) ?: MeasuredSizes.word(context, s)
     fun wordMeasured() = (1..114).count { wordSurahSize(it) != null }
     fun wordMeasuredBytes() = (1..114).sumOf { wordSurahSize(it) ?: 0L }
     /** Real total when every surah is measured; otherwise an estimate (measured average, or 57 KB/word from one sample). */
     fun wordTotal(): Pair<Long, Boolean> {
         if (wordMeasured() == 114) return wordMeasuredBytes() to true
+        MeasuredSizes.wordTotal(context)?.let { return it to true } // v19: every surah measured off-device
         return (TOTAL_WORDS * 57_000L) to false
     }
 
     fun startWords(surah: Int) {
         if (_wordJobs.value[surah]?.running == true) return
         wordStore.ensureDir()
-        val need = (wordSurahSize(surah) ?: 8_000_000L) - wordStore.surahBytes(surah)
+        val need = (wordSurahSizeKnown(surah) ?: 8_000_000L) - wordStore.surahBytes(surah)
         if (context.filesDir.usableSpace < need + 50L * 1024 * 1024) { setWord(surah, JobState(message = "المساحة غير كافية")); return }
         wordCancel[surah] = false
         setWord(surah, JobState(true, wordStore.surahCount(surah), 0, "جارٍ التنزيل"))
@@ -205,7 +208,7 @@ class AudioDownloadManager private constructor(private val context: Context) {
                     if (bulkCancel) { _bulk.value = BulkState(kind, false, s, done, "موقوف مؤقتًا، يمكن المتابعة"); return@execute }
                     val have = if (kind == BulkKind.AYAH) store(reciter).surahCount(s) == ayahCounts[s - 1] else (wordSurahSize(s) != null && wordStore.surahCount(s) > 0)
                     if (have) { done++; continue }
-                    val need = if (kind == BulkKind.AYAH) (surahSize(reciter, s) ?: ayahCounts[s - 1] * 250_000L) else (wordSurahSize(s) ?: 8_000_000L)
+                    val need = if (kind == BulkKind.AYAH) (surahSize(reciter, s) ?: ayahCounts[s - 1] * 250_000L) else (wordSurahSizeKnown(s) ?: 8_000_000L)
                     if (freeBytes() < need + 100L * 1024 * 1024) { _bulk.value = BulkState(kind, false, s, done, "توقف: المساحة غير كافية عند السورة $s"); return@execute }
                     _bulk.value = BulkState(kind, true, s, done, "جارٍ تنزيل السورة $s")
                     val r = if (kind == BulkKind.AYAH) {
