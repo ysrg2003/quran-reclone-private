@@ -1,0 +1,2 @@
+ea24ab0a10c7d6f595946bbda777e968746684560f738088a83016a464b346d9  app/src/main/assets/quran/audio_timing/Husary_Murattal.json
+a733b5bbe63a9e74df0936ab0265690c9f017f0b59c58add300833f574e38643  approved-011-tarteelak-com.tarteelak.quran-vc17.apk
