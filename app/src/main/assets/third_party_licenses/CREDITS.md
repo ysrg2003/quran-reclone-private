@@ -39,7 +39,7 @@ Surah, juz and page structure data from Tanzil (https://tanzil.net), Creative Co
 Voice recitation uses the Android system speech recognizer (SpeechRecognizer). The installed speech service provider processes the audio and may need Internet. No speech model is bundled in this app.
 
 ## App icon | الأيقونة
-Artwork provided by the app owner.
+Designed by the app owner with an AI tool. The icon is not restricted to this app: it may be changed and reused. Like the app and the whole repository, it is given as sadaqah jariyah (ongoing charity). This is about the icon only; Quran content, fonts and recordings stay under their owners' terms.
 
 ## Libraries | المكتبات
 All libraries packaged in the app are licensed under the Apache License 2.0 (full text: LICENSE-APACHE-2.0.txt). Checked from the libraries' own published metadata (POM files) on 2026-12-01:

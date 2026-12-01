@@ -252,7 +252,7 @@ private fun QuranOfflineApp(
                         IconButton(onClick = { tab = 4; immersive = true }) {
                             Icon(Icons.Default.MenuBook, contentDescription = "القراءة والاستماع", tint = Color.White)
                         }
-                        IconButton(onClick = { showSettings = true }) {
+                        IconButton(onClick = { viewModel.clearNotice(); showSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = "الإعدادات", tint = Color.White)
                         }
                         Surface(
@@ -409,13 +409,14 @@ private fun QuranOfflineApp(
         if (showWordPackPrompt) AlertDialog(
             onDismissRequest = { firstRunPrefs.edit().putBoolean("word_pack_prompt_done", true).apply(); showWordPackPrompt = false },
             title = { Text("تنزيل صوت الكلمات (اختياري)") },
-            text = { Text("صوت الكلمة الواحدة يُبثّ من الإنترنت عند الحاجة. تنزيل حزمة الكلمات مسبقًا (نحو 4 جيجابايت) يجعل التصحيح أسرع، خصوصًا إذا كان الإنترنت بطيئًا، ويعمل دون اتصال. التنزيل غير إلزامي، والتطبيق يعمل بدونه، ويمكنك حذفه في أي وقت من إعدادات التنزيل.") },
+            text = { Text("صوت الكلمة الواحدة يُبثّ من الإنترنت عند الحاجة. تنزيل حزمة الكلمات مسبقًا (نحو 4 جيجابايت) يجعل التصحيح أسرع، خصوصًا إذا كان الإنترنت بطيئًا، ويعمل دون اتصال. التنزيل غير إلزامي، والتطبيق يعمل بدونه، ويمكنك حذفه في أي وقت من إعدادات التنزيل. وإن كان الإنترنت سريعًا وجيدًا فلا حاجة إلى تنزيلها.\n\nإرشاد: ضع الهاتف على الوضع الصامت أثناء التسميع. يفتح التطبيق الميكروفون ويغلقه تلقائيًا وبشكل متكرر ليواكب تلاوتك، فتظهر أصوات تشغيل الميكروفون وإيقافه، وهي مزعجة.") },
             confirmButton = {
                 TextButton(onClick = {
                     firstRunPrefs.edit().putBoolean("word_pack_prompt_done", true).apply()
                     WordPackPrompt.openWordSection = true
                     settingsStartSection = 4
                     showWordPackPrompt = false
+                    viewModel.clearNotice()
                     showSettings = true
                 }) { Text("اذهب إلى إعدادات التنزيل") }
             },
@@ -2068,7 +2069,7 @@ private fun SettingsScreen(
                     AboutCard("ما هو من عملنا", listOf(
                         "شيفرة التطبيق كلها، وواجهته، وترتيب شاشاته وقوائمه، وبنية التطبيق الداخلية: مكتوبة في هذا المشروع، ومنشورة كاملة في المستودع (نحو 70 ملف Kotlin).",
                         "ملفات البناء الآلي: في المستودع مجلد .github/workflows/build.yml؛ يبني التطبيق، ويشغّل الاختبارات، ويوقّع النسخة، ويتحقق من توقيعها. مفتاح التوقيع محفوظ كسرٍّ في إعدادات المستودع ولا يوجد في الشيفرة.",
-                        "الأيقونة: صمّمها صاحب التطبيق بنفسه باستخدام أداة ذكاء اصطناعي، وتُستخدم كما هي دون تعديل.",
+                        "الأيقونة: صمّمها صاحب التطبيق بنفسه باستخدام أداة ذكاء اصطناعي، وهي غير مقيَّدة بالتطبيق: يجوز تغييرها وإعادة استخدامها، وهي صدقة جارية كالتطبيق والمستودع كله.",
                         "إصلاح صوت الكلمات التي عليها علامة وقف: في واجهة Quran Foundation الرسمية يُرقَّم ملف صوت الكلمة بفجوة بعد كل علامة وقف، فلا يُعرف ملف الكلمة التي تليها. أصلحناه داخل التطبيق في QuranComAudio.kt: الدالة wordFileUrl تبني اسم الملف من موضع الكلمة لا من رقم الواجهة، والدالة normalizedWord تتجاهل علامات الوقف والمسافات التي تسبقها. ولأن المجلد القديم كان يحمل ملفات جُلبت من الروابط المُزاحة، انتقلت حزمة الكلمات إلى words_v2 في WordPack.kt.",
                     ))
                 }

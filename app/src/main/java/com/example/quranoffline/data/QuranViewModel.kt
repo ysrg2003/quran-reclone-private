@@ -528,6 +528,9 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         state.value = state.value.copy(selectedAyahIndices = next, notice = "تم تحديد ${next.size} آيات متصلة.")
     }
 
+    /** Drops a leftover reader message (for example after cancelling an ayah selection) so it does not follow the user into settings. */
+    fun clearNotice() { if (state.value.notice.isNotEmpty()) state.value = state.value.copy(notice = "") }
+
     fun clearAyahSelection() {
         state.value = state.value.copy(selectedAyahIndices = emptyList(), selectionBase = -1, notice = "أُلغي تحديد الآيات.")
     }
