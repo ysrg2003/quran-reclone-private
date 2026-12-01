@@ -1,4 +1,6 @@
-# Quran Memorization Online / Offline
+# ترتيلك: اقرأ وارتق ورتل
+
+Quran Memorization Online / Offline
 
 ## ما هذا المشروع؟
 
