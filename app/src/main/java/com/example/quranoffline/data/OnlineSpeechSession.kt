@@ -51,7 +51,7 @@ class OnlineSpeechSession(
 
             override fun onError(error: Int) {
                 if (!active.get()) return
-                if (error in TRANSIENT_ERRORS) {
+                if (recoverable(error)) {
                     // ERROR_NO_MATCH and normal speech timeouts are recoverable:
                     // keep the session active and start a fresh provider segment.
                     scheduleRestart()
@@ -172,13 +172,17 @@ class OnlineSpeechSession(
         private val TRANSIENT_ERRORS = setOf(
             SpeechRecognizer.ERROR_AUDIO,
             SpeechRecognizer.ERROR_CLIENT,
-            SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-            SpeechRecognizer.ERROR_NETWORK,
             SpeechRecognizer.ERROR_NO_MATCH,
             SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY,
             SpeechRecognizer.ERROR_SERVER,
             SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
         )
+
+        /**
+         * True when a fresh provider segment can recover from this error. Network errors are NOT recoverable: with no
+         * connection the provider fails the same way every time, so retrying only left the screen hidden and empty.
+         */
+        internal fun recoverable(error: Int): Boolean = error in TRANSIENT_ERRORS
     }
 }

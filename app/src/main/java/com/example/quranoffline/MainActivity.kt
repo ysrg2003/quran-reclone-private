@@ -428,7 +428,7 @@ private fun QuranOfflineApp(
                 onNumberRange = { byJuz, a, b -> viewModel.prepareTasmeeByRange(byJuz, a, b) },
             )
         }
-        if (immersive || tab == 4) ImmersiveReader(state = state, viewModel = viewModel, onStartListening = startRecitation, onExit = { immersive = false; if (tab == 4) tab = 1 })
+        if (immersive || tab == 4) ImmersiveReader(state = state, viewModel = viewModel, onStartListening = startRecitation, onExit = { viewModel.leaveRecitation(); immersive = false; if (tab == 4) tab = 1 })
         if (showSettings) SettingsLayer(
             state = state, onClose = { showSettings = false },
             onModeChange = viewModel::setMode, onDownload = viewModel::downloadCurrentSurah, onDeleteDownload = viewModel::deleteCurrentSurah,
