@@ -173,6 +173,9 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         if (layoutWatchStarted) return
         layoutWatchStarted = true
         val app = getApplication<Application>()
+        // For the first-launch setup screen: decide now (cheap checks) whether a layout download is about to run.
+        val willDownload = QuranComLayoutStore.shouldAutoDownload(app, System.currentTimeMillis()) && hasInternet(app)
+        SetupProgress.layout(if (willDownload) SetupProgress.Layout.DOWNLOADING else SetupProgress.Layout.NOT_NEEDED)
         viewModelScope.launch {
             var seen = QuranComLayoutStore.revision.value
             launch(Dispatchers.IO) {
@@ -180,7 +183,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 if (!hasInternet(app)) return@launch
                 QuranComLayoutStore.markAttempt(app, System.currentTimeMillis())
                 val loaded = state.value
-                QuranComLayoutStore.downloadAndInstall(app, loaded.allAyahs, loaded.wordReferenceLayout?.takeIf { !it.source.startsWith("quran.com") }) { }
+                val r = QuranComLayoutStore.downloadAndInstall(app, loaded.allAyahs, loaded.wordReferenceLayout?.takeIf { !it.source.startsWith("quran.com") }) { SetupProgress.layoutPage(it) }
+                if (r.isFailure) SetupProgress.layout(SetupProgress.Layout.FAILED)
             }
             // Initial apply (an installed layout is already loaded at startup, so only react to changes).
             QuranComLayoutStore.revision.collect { rev ->
@@ -195,6 +199,10 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }.getOrDefault(false)
 
     private suspend fun applyLayoutWhenIdle(app: Application) {
+        try { applyLayoutWhenIdleInner(app) } finally { if (SetupProgress.layout.value == SetupProgress.Layout.DOWNLOADING) SetupProgress.layout(SetupProgress.Layout.APPLIED) }
+    }
+
+    private suspend fun applyLayoutWhenIdleInner(app: Application) {
         val ayahs = state.value.allAyahs
         val layout = withContext(Dispatchers.IO) {
             val l = WordReferenceLayout.load(app)
@@ -302,10 +310,10 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 // the UI is updated only after all validated results are ready.
                 val parsedRepository = withContext(Dispatchers.IO) { QuranRepository(context) }
                 val loaded = coroutineScope {
-                    val allAyahsDeferred = async(Dispatchers.IO) { parsedRepository.allAyahs() }
-                    val metadataDeferred = async(Dispatchers.IO) { metadataRepository.load() }
-                    val layoutDeferred = async(Dispatchers.IO) { WordReferenceLayout.load(context) }
-                    val pronunciationDeferred = async(Dispatchers.IO) { PronunciationReference.load(context) }
+                    val allAyahsDeferred = async(Dispatchers.IO) { parsedRepository.allAyahs().also { SetupProgress.localStep() } }
+                    val metadataDeferred = async(Dispatchers.IO) { metadataRepository.load().also { SetupProgress.localStep() } }
+                    val layoutDeferred = async(Dispatchers.IO) { WordReferenceLayout.load(context).also { SetupProgress.localStep() } }
+                    val pronunciationDeferred = async(Dispatchers.IO) { PronunciationReference.load(context).also { SetupProgress.localStep() } }
                     // v17: the measured Husary windows bundled in the APK (approved-010 behaviour) load with the other assets.
                     async(Dispatchers.IO) { runCatching { timingRepository.loadBundled(context) } }.await()
                     LoadedAssetInputs(
@@ -347,6 +355,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                         downloadedAyahs = assetManager.downloadedAyahCount(visiblePage.firstOrNull()?.surah ?: selectedSurah, totalAyahs),
                     )
                 }
+                SetupProgress.localStep()
                 repository = prepared.repository
                 this@QuranViewModel.pronunciationReference = prepared.pronunciationReference
                 val finalPage = state.value.currentPage.coerceIn(1, prepared.metadata.pages.size)
@@ -379,6 +388,9 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {
+                // The setup screen must not wait for something that failed: the app opens and shows the error notice.
+                while (SetupProgress.localDone.value < SetupProgress.LOCAL_STEPS) SetupProgress.localStep()
+                if (SetupProgress.layout.value == SetupProgress.Layout.UNKNOWN) SetupProgress.layout(SetupProgress.Layout.NOT_NEEDED)
                 state.value = state.value.copy(
                     loadingAssets = false,
                     assetsReady = false,

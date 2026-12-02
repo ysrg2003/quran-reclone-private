@@ -157,6 +157,9 @@ class MainActivity : ComponentActivity() {
             val editAppearance = androidx.compose.runtime.remember<(AppearanceSpec) -> Unit> { { n -> appearanceSpec.value = n; AppearanceStore.save(applicationContext, n) } }
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalAppearance provides appearance, LocalAppearanceSpec provides appearanceSpec.value, LocalAppearanceEdit provides editAppearance) {
             QuranOfflineTheme {
+                // First open after a fresh install: setup screen with the real progress. The app underneath is not composed until it closes, so its first-run dialogs wait too.
+                var showSetup by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(FirstOpenSetup.shouldShow(applicationContext)) }
+                if (showSetup) FirstOpenSetupScreen { showSetup = false } else
                 QuranOfflineApp(
                     viewModel = quranViewModel,
                     onRequestMicrophone = {
