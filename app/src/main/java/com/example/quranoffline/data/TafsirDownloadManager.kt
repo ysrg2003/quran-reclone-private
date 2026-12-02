@@ -52,6 +52,25 @@ class TafsirDownloadManager private constructor(private val context: Context) {
             _revision.value++
         }
     }
+    /**
+     * Download several surahs of one book. With the content host this first fetches the archives that cover them (a whole book is 8 requests),
+     * then starts the usual per-surah jobs, which find their surahs already complete and finish at once. If an archive fails, the per-surah jobs fetch what is missing.
+     */
+    fun startMany(book: Int, surahs: List<Pair<Int, Int>>) {
+        val todo = surahs.filter { _jobs.value[key(book, it.first)]?.running != true }
+        if (todo.isEmpty()) return
+        if (ContentBackend.enabled && todo.size > 1) {
+            pool.execute {
+                runCatching {
+                    val audio = AudioDownloadManager.get(context)
+                    Tafsir.prefetchPacks(dir, book, todo.map { it.first }, { todo.all { cancel[key(book, it.first)] == true } }, audio::networkAllowed)
+                }
+                _revision.value++
+            }
+        }
+        todo.forEach { (s, n) -> start(book, s, n) }
+    }
+
     fun pause(book: Int, surah: Int) { cancel[key(book, surah)] = true }
     fun delete(book: Int, surah: Int) { val k = key(book, surah); cancel[k] = true; files(book, surah).forEach { it.delete() }; set(k, JobState()); _revision.value++ }
     fun deleteBook(book: Int) { for (s in 1..114) cancel[key(book, s)] = true; dir.listFiles { f -> f.name.startsWith("t${book}_") || f.name.startsWith("c${book}_") }?.forEach { it.delete() }; _jobs.value = _jobs.value.filterKeys { it / 1000 != book }; _revision.value++ }

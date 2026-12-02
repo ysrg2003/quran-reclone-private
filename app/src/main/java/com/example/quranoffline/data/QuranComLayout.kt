@@ -234,21 +234,7 @@ object QuranComLayoutStore {
                 }
             }
         }
-        val done = AtomicInteger(0)
-        val results = arrayOfNulls<QcPage>(605)
-        val pool = Executors.newFixedThreadPool(4)
-        try {
-            val futures = (1..604).map { page ->
-                pool.submit {
-                    var last: Throwable? = null
-                    repeat(3) { attempt ->
-                        try { results[page] = fetchPage(page); done.incrementAndGet().also(onProgress); return@submit } catch (t: Throwable) { last = t; Thread.sleep(400L * (attempt + 1)) }
-                    }
-                    throw last ?: IllegalStateException("page $page failed")
-                }
-            }
-            futures.forEach { it.get() }
-        } finally { pool.shutdownNow() }
+        val results = fetchAllPages(onProgress)
         val pages = (1..604).map { requireNotNull(results[it]) { "missing page $it" } }
         val layout = QuranComLayoutBuilder.build(pages, ayahMap, suraTexts, bismillah)
         check(QuranComLayoutBuilder.isConsistent(layout, allAyahs)) { "quran.com layout did not match the Quran text; not installed" }
@@ -260,7 +246,55 @@ object QuranComLayoutStore {
         revision.value = revision.value + 1
     }
 
-    private fun fetchPage(page: Int): QcPage {
+    /** All 604 pages from the host (or quran.com): archives when the content host is set, single pages otherwise. Fails as a whole; nothing is written here. */
+    internal fun fetchAllPages(onProgress: (Int) -> Unit): Array<QcPage?> {
+        val done = AtomicInteger(0)
+        val results = arrayOfNulls<QcPage>(605)
+        val pool = Executors.newFixedThreadPool(4)
+        try {
+            val futures = if (ContentBackend.enabled) (1..ContentBackend.MUSHAF_PACK_COUNT).map { pack ->
+                pool.submit {
+                    var last: Throwable? = null
+                    repeat(3) { attempt ->
+                        try {
+                            // Whole archive in memory and fully checked before any page of it is used. Nothing is written to disk until all archives are in.
+                            val list = try { fetchPack(pack) } catch (m: PackMissing) { ContentBackend.pageRange(pack).map { fetchPage(it) } }
+                            list.forEach { results[it.page] = it }
+                            onProgress(done.addAndGet(list.size)); return@submit
+                        } catch (t: Throwable) { last = t; Thread.sleep(400L * (attempt + 1)) }
+                    }
+                    throw last ?: IllegalStateException("layout archive $pack failed")
+                }
+            } else (1..604).map { page ->
+                pool.submit {
+                    var last: Throwable? = null
+                    repeat(3) { attempt ->
+                        try { results[page] = fetchPage(page); done.incrementAndGet().also(onProgress); return@submit } catch (t: Throwable) { last = t; Thread.sleep(400L * (attempt + 1)) }
+                    }
+                    throw last ?: IllegalStateException("page $page failed")
+                }
+            }
+            futures.forEach { it.get() }
+        } finally { pool.shutdownNow() }
+        return results
+    }
+
+    /** The archive is not published (HTTP 404): the caller falls back to single pages. */
+    class PackMissing(msg: String) : Exception(msg)
+
+    /** One archive from the content host: 61 pages in one request. Any failure or cut-off body throws and nothing is kept. */
+    private fun fetchPack(pack: Int): List<QcPage> {
+        val c = ContentBackend.openConnection(ContentBackend.pagePackUrl(pack))
+        try {
+            c.connectTimeout = 15000; c.readTimeout = 60000
+            val code = c.responseCode
+            if (code == 404) throw PackMissing("layout archive $pack not published")
+            check(code == 200) { "content host HTTP $code" }
+            return ContentBackend.parsePagePack(c.inputStream.bufferedReader().use { it.readText() }, pack)
+        } finally { c.disconnect() }
+    }
+
+    internal fun fetchPage(page: Int): QcPage {
         if (ContentBackend.enabled) {
             val bc = ContentBackend.openConnection(ContentBackend.pageUrl(page))
             try {

@@ -66,7 +66,7 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
                 },
                 running = suras.filter { it.index in sel }.count { (jobs[mgr.key(bookId, it.index)] ?: TafsirDownloadManager.JobState()).running },
                 complete = suras.filter { it.index in sel }.count { counts[it.index] >= it.ayahCount },
-                onStart = { suras.filter { it.index in sel && counts[it.index] < it.ayahCount }.forEach { mgr.start(bookId, it.index, it.ayahCount) } },
+                onStart = { mgr.startMany(bookId, suras.filter { it.index in sel && counts[it.index] < it.ayahCount }.map { it.index to it.ayahCount }) },
                 onPause = { suras.filter { it.index in sel }.forEach { mgr.pause(bookId, it.index) } },
                 onDelete = { suras.filter { it.index in sel && counts[it.index] > 0 }.forEach { mgr.delete(bookId, it.index) } },
             )
@@ -102,7 +102,7 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
                     if (needDisk != null && !enough) Text("المساحة غير كافية (يلزم المتبقي + 50 ميغابايت احتياطي).", color = Color(0xFF9A3B3B))
                 }
             },
-            confirmButton = { TextButton(enabled = enough || needDisk == null, onClick = { suras.forEach { s -> if (counts[s.index] < s.ayahCount) mgr.start(bookId, s.index, s.ayahCount) }; confirmBook = false }) { Text("ابدأ التنزيل") } },
+            confirmButton = { TextButton(enabled = enough || needDisk == null, onClick = { mgr.startMany(bookId, suras.filter { counts[it.index] < it.ayahCount }.map { it.index to it.ayahCount }); confirmBook = false }) { Text("ابدأ التنزيل") } },
             dismissButton = { TextButton(onClick = { confirmBook = false }) { Text("إلغاء") } })
     }
 }

@@ -133,6 +133,49 @@ object Tafsir {
         } catch (e: Exception) { -1 } finally { c.disconnect() }
     }
 
+    /**
+     * Backend mode, 1.0.3: one archive (several surahs) in one request. Returns the number of surahs completed, -1 on any failure, -2 when the archive is not published (HTTP 404).
+     * No half-extracted state: the whole body is read and checked first; files are written into a staging folder; each file is then moved into place with a rename,
+     * and a surah's "done" marker is moved in last. A surah with a marker therefore always has all its files; a crash in between leaves no marker and the next run redoes that surah.
+     */
+    fun fetchPackBackend(dir: File, book: Int, pack: Int): Int {
+        val c = ContentBackend.openConnection(ContentBackend.tafsirPackUrl(book, pack))
+        val stage = File(dir.parentFile ?: dir, "tafsir_stage_${book}_$pack")
+        return try {
+            c.connectTimeout = 10000; c.readTimeout = 60000
+            val code = c.responseCode
+            if (code == 404) return -2
+            if (code != 200) return -1
+            val bySurah = ContentBackend.parseTafsirPack(c.inputStream.bufferedReader().use { it.readText() }, pack)
+            stage.deleteRecursively(); stage.mkdirs(); dir.mkdirs()
+            var done = 0
+            for ((surah, rows) in bySurah) {
+                val staged = ArrayList<File>()
+                for (row in rows) for ((a, content) in ContentBackend.rowToCacheFiles(row)) {
+                    val name = "t${book}_${surah}_$a.json"
+                    if (File(dir, name).isFile) continue
+                    File(stage, name).also { it.writeText(content); staged.add(it) }
+                }
+                for (f in staged) check(f.renameTo(File(dir, f.name))) { "could not move ${f.name}" }
+                val marker = File(stage, "c${book}_$surah.done").also { it.writeText("1") }
+                check(marker.renameTo(File(dir, marker.name))) { "could not mark surah $surah" }
+                done++
+            }
+            done
+        } catch (e: Exception) { -1 } finally { c.disconnect(); stage.deleteRecursively() }
+    }
+
+    /** Fetch the archives that cover the not-yet-complete surahs of [surahs]. Failures are ignored here: the per-surah download that follows fills any gap. */
+    fun prefetchPacks(dir: File, book: Int, surahs: Collection<Int>, cancelled: () -> Boolean, networkOk: () -> Boolean, requests: java.util.concurrent.atomic.AtomicInteger? = null) {
+        if (!ContentBackend.enabled) return
+        for (pack in surahs.map { ContentBackend.tafsirPackIndex(it) }.filter { it > 0 }.distinct().sorted()) {
+            if (cancelled() || !networkOk()) return
+            if (ContentBackend.TAFSIR_PACKS[pack - 1].all { File(dir, "c${book}_$it.done").isFile }) continue
+            requests?.incrementAndGet()
+            if (fetchPackBackend(dir, book, pack) == -2) return
+        }
+    }
+
     /** Download one surah: chapter request first (once), then single-ayah requests only for ayahs the chapter list did not give text for. Returns a status message; [requests] counts HTTP calls. */
     fun downloadSurah(dir: File, book: Int, surah: Int, ayahCount: Int, cancelled: () -> Boolean, networkOk: () -> Boolean, progress: (Int) -> Unit, requests: java.util.concurrent.atomic.AtomicInteger? = null): String {
         refreshStale(dir)
@@ -169,11 +212,16 @@ object Tafsir {
                 val stale = dir.listFiles { f -> f.isFile && f.lastModified() < limit && f.name.startsWith("t") && f.name.endsWith(".json") }?.toList().orEmpty()
                 val groups = stale.mapNotNull { f -> val p = f.name.removePrefix("t").removeSuffix(".json").split('_'); if (p.size == 3) Triple(p[0].toIntOrNull() ?: return@mapNotNull null, p[1].toIntOrNull() ?: return@mapNotNull null, p[2].toIntOrNull() ?: return@mapNotNull null) else null }
                     .groupBy { it.first to it.second }
+                val packTmp = HashMap<Pair<Int, Int>, File>()
+                try {
                 for ((bs, ayahs) in groups) {
                     val (book, surah) = bs
-                    val tmp = File(dir.parentFile, "tafsir_refresh_${book}_$surah")
-                    tmp.deleteRecursively()
-                    if (fetchChapter(tmp, book, surah) < 0) { tmp.deleteRecursively(); return@runCatching }
+                    // Backend mode: one archive covers several surahs, so a weekly refresh of a whole book is a handful of requests, not 114.
+                    val pack = if (ContentBackend.enabled) ContentBackend.tafsirPackIndex(surah) else 0
+                    val tmp = if (pack > 0) packTmp.getOrPut(book to pack) {
+                        File(dir.parentFile, "tafsir_refresh_${book}_p$pack").also { it.deleteRecursively(); fetchPackBackend(it, book, pack) }
+                    } else File(dir.parentFile, "tafsir_refresh_${book}_$surah").also { it.deleteRecursively() }
+                    if (!File(tmp, "c${book}_$surah.done").isFile && fetchChapter(tmp, book, surah) < 0) { tmp.deleteRecursively(); return@runCatching }
                     for ((_, _, a) in ayahs) {
                         val name = "t${book}_${surah}_$a.json"
                         val old = File(dir, name); val fresh = File(tmp, name)
@@ -182,8 +230,9 @@ object Tafsir {
                         else when (val r = fetchRaw(book, surah, a)) { null -> { /* keep the old copy, try again at next start */ } else -> old.writeText(r) }
                     }
                     File(dir, "c${book}_$surah.done").takeIf { it.isFile }?.setLastModified(System.currentTimeMillis())
-                    tmp.deleteRecursively()
+                    if (pack == 0) tmp.deleteRecursively()
                 }
+                } finally { packTmp.values.forEach { it.deleteRecursively() } }
             }
         }.start()
     }
