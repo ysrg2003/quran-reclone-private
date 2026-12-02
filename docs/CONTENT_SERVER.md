@@ -274,6 +274,32 @@ curl -s -o /dev/null -w '%{http_code}\n' -H "x-tarteelak-key: $KEY" https://your
 A wrong path on Cloudflare Pages returns the site's 404 handling, so check the
 body as well as the status code when you are verifying content.
 
+## 9. Load and limits
+
+Facts from Cloudflare's docs (Pages limits, Pages Functions pricing, Workers
+limits), read 2026-12-02.
+
+- With `_worker.js` deployed, every request invokes a Pages Function, and Pages
+  Functions requests count against the Workers request quota. Static requests
+  without a Function are free and unlimited; ours are not static any more.
+- Free plan: 100,000 Function requests per day, reset at midnight UTC; 10 ms CPU
+  per request; 20,000 files per site. Over the cap, requests fail until the
+  reset; nothing is billed.
+- Workers Paid ($5/month): no request limit; 30 million CPU-ms per month; $0.30
+  per extra million requests. A spending limit can reject invocations.
+- Per device, from the app code: the page layout is 604 requests (one per page,
+  then cached on the phone), a tafsir book is 114 requests, a single surah of
+  tafsir is 1 request. Files are 4 KB (tafsir) and 443 bytes (page).
+- So the Free plan is roughly 165 full page-layout downloads a day, or about
+  100,000 single-surah tafsir fetches a day.
+- Measured latency, 12 samples each from one machine: gate off 0.108 s to first
+  byte, gate on 0.105 s. The check is a string compare, well under 1 ms of CPU,
+  and runs on every request; there is no cache in front of the worker.
+- If traffic ever outgrows this, move the check out of the Worker: put the
+  project on a custom domain in a Cloudflare zone and block on a missing header
+  with a WAF custom rule. WAF rules are not Workers requests, so serving goes
+  back to free unlimited static.
+
 ## 9. Credit and terms
 
 Every deployment carries the credit line "Quran data provided by Quran
