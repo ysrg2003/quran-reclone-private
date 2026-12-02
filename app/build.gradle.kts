@@ -12,9 +12,9 @@ android {
         applicationId = System.getenv("RECLONE_APP_ID") ?: "com.example.quranoffline"
         minSdk = 26
         targetSdk = 35
-        versionCode = 21
+        versionCode = 22
         manifestPlaceholders["appLabel"] = System.getenv("RECLONE_APP_LABEL_HEX")?.let { h -> String(h.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), Charsets.UTF_8) } ?: System.getenv("RECLONE_APP_LABEL") ?: "Quran Memorization Online"
-        versionName = "1.0.1"
+        versionName = "1.0.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -49,6 +49,8 @@ android {
             buildConfigField("boolean", "OFFLINE_DISTRIBUTION", "false")
             // Owner's own content host (Quran Foundation Content Sync output). Empty = not configured.
             buildConfigField("String", "CONTENT_BASE_URL", "\"" + (System.getenv("RECLONE_CONTENT_URL") ?: "") + "\"")
+            // Access key the host checks once enforcement is on. Supplied at build time; never in the repository.
+            buildConfigField("String", "CONTENT_KEY", "\"" + (System.getenv("RECLONE_CONTENT_KEY") ?: "") + "\"")
         }
         create("offline") {
             dimension = "distribution"
@@ -56,6 +58,7 @@ android {
             versionNameSuffix = "-offline"
             buildConfigField("boolean", "OFFLINE_DISTRIBUTION", "true")
             buildConfigField("String", "CONTENT_BASE_URL", "\"\"")
+            buildConfigField("String", "CONTENT_KEY", "\"\"")
         }
     }
 

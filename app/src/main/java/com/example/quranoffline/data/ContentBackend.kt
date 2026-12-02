@@ -2,6 +2,8 @@ package com.example.quranoffline.data
 
 import com.example.quranoffline.BuildConfig
 import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URI
 
 /**
  * The owner's own content host. It serves files built from Quran Foundation Content Sync (see backend/qf-sync).
@@ -13,6 +15,16 @@ object ContentBackend {
     val enabled: Boolean get() = baseUrl.isNotEmpty()
     fun tafsirUrl(book: Int, surah: Int) = "$baseUrl/tafsir/$book/$surah.json"
     fun pageUrl(page: Int) = "$baseUrl/mushaf/$MUSHAF_ID/$page.json"
+
+    /** Access key for the host, empty when this build was made without one. Never shown or logged. */
+    @Volatile var key: String = BuildConfig.CONTENT_KEY.trim()
+
+    /** Opens a host URL with the access key attached. The host answers 403 without it once enforcement is on. */
+    fun openConnection(url: String): HttpURLConnection {
+        val c = URI(url).toURL().openConnection() as HttpURLConnection
+        if (key.isNotEmpty()) c.setRequestProperty("x-tarteelak-key", key)
+        return c
+    }
 
     /** One tafsir row of the backend file: a text that covers ayahs [from]..[to] of one surah. */
     data class TafsirRow(val surah: Int, val from: Int, val to: Int, val text: String)

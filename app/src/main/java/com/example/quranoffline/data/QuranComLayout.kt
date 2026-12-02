@@ -262,7 +262,7 @@ object QuranComLayoutStore {
 
     private fun fetchPage(page: Int): QcPage {
         if (ContentBackend.enabled) {
-            val bc = URL(ContentBackend.pageUrl(page)).openConnection() as HttpURLConnection
+            val bc = ContentBackend.openConnection(ContentBackend.pageUrl(page))
             try {
                 bc.connectTimeout = 15000; bc.readTimeout = 30000
                 check(bc.responseCode == 200) { "content host HTTP ${bc.responseCode}" }

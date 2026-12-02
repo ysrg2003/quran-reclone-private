@@ -5,6 +5,9 @@ import com.example.quranoffline.data.QcWord
 import com.example.quranoffline.data.Tafsir
 import com.example.quranoffline.data.TafsirResult
 import org.junit.Assert.*
+import org.junit.Assume
+import java.net.HttpURLConnection
+import java.net.URI
 import org.junit.Test
 
 class ContentBackendTest {
@@ -38,5 +41,36 @@ class ContentBackendTest {
             assertEquals("https://example.test/tafsir/16/2.json", ContentBackend.tafsirUrl(16, 2))
             assertEquals("https://example.test/mushaf/2/604.json", ContentBackend.pageUrl(604))
         } finally { ContentBackend.baseUrl = old }
+    }
+
+    /** Live check: the app's own URL builders and header helper reach the host and get real files. */
+    @Test fun liveHostServesTafsirAndPageWithTheKey() {
+        Assume.assumeTrue("no content host configured", ContentBackend.enabled)
+        Assume.assumeTrue("no access key in this build", ContentBackend.key.isNotEmpty())
+        val t = ContentBackend.openConnection(ContentBackend.tafsirUrl(16, 1))
+        val tBody = try {
+            assertEquals(200, t.responseCode)
+            t.inputStream.bufferedReader().use { it.readText() }
+        } finally { t.disconnect() }
+        assertTrue(ContentBackend.parseTafsirRows(tBody).isNotEmpty())
+        val p = ContentBackend.openConnection(ContentBackend.pageUrl(1))
+        val pBody = try {
+            assertEquals(200, p.responseCode)
+            p.inputStream.bufferedReader().use { it.readText() }
+        } finally { p.disconnect() }
+        assertEquals(1, ContentBackend.parsePage(pBody).page)
+    }
+
+    /** Live check against a host with enforcement on: the build's key opens it, no key does not. */
+    @Test fun enforcedHostAcceptsTheBuildKeyAndRejectsNoKey() {
+        val enforced = System.getenv("RECLONE_CONTENT_ENFORCED_URL")?.trimEnd('/').orEmpty()
+        Assume.assumeTrue("no enforced test host", enforced.isNotEmpty())
+        Assume.assumeTrue("no access key in this build", ContentBackend.key.isNotEmpty())
+        val withKey = ContentBackend.openConnection("$enforced/tafsir/16/1.json")
+        val codeWith = try { withKey.responseCode } finally { withKey.disconnect() }
+        assertEquals(200, codeWith)
+        val bare = URI("$enforced/tafsir/16/1.json").toURL().openConnection() as HttpURLConnection
+        val codeBare = try { bare.responseCode } finally { bare.disconnect() }
+        assertEquals(403, codeBare)
     }
 }

@@ -118,7 +118,7 @@ object Tafsir {
 
     /** Backend mode: one file per surah from the owner's host. Writes per-ayah cache files; returns entries written or -1 (also on 404: not published yet, try again later). */
     private fun fetchChapterBackend(dir: File, book: Int, surah: Int): Int {
-        val c = URI(ContentBackend.tafsirUrl(book, surah)).toURL().openConnection() as HttpURLConnection
+        val c = ContentBackend.openConnection(ContentBackend.tafsirUrl(book, surah))
         return try {
             c.connectTimeout = 8000; c.readTimeout = 20000
             if (c.responseCode != 200) return -1
