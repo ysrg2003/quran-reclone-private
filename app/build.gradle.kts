@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         versionCode = 20
         manifestPlaceholders["appLabel"] = System.getenv("RECLONE_APP_LABEL_HEX")?.let { h -> String(h.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), Charsets.UTF_8) } ?: System.getenv("RECLONE_APP_LABEL") ?: "Quran Memorization Online"
-        versionName = "0.1.0-v25.62-v06-tafsir17"
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -46,7 +46,6 @@ android {
         create("online") {
             dimension = "distribution"
             applicationIdSuffix = System.getenv("RECLONE_ID_SUFFIX") ?: ".apiaudioreclone"
-            versionNameSuffix = "-original-api-audio-reclone-private"
             buildConfigField("boolean", "OFFLINE_DISTRIBUTION", "false")
             // Owner's own content host (Quran Foundation Content Sync output). Empty = not configured.
             buildConfigField("String", "CONTENT_BASE_URL", "\"" + (System.getenv("RECLONE_CONTENT_URL") ?: "") + "\"")
