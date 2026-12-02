@@ -64,4 +64,14 @@ class MicOfflineTest {
         assertFalse(after.listening)
         assertTrue(after.hidden)
     }
+
+    @Test
+    fun aSessionWithoutNetworkRunsWithoutARecognizerInsteadOfFailing() {
+        // Offline from the first tap: the tasmee starts and hides as usual, there is just nothing to recognise.
+        assertTrue(MicStart.sessionWithoutRecognizer(online = false, failureNoNetwork = false))
+        // A mid-session drop is the same case: the session continues silently instead of restoring the page.
+        assertTrue(MicStart.sessionWithoutRecognizer(online = true, failureNoNetwork = true))
+        // Online with a real failure keeps the old behaviour (the page is restored).
+        assertFalse(MicStart.sessionWithoutRecognizer(online = true, failureNoNetwork = false))
+    }
 }

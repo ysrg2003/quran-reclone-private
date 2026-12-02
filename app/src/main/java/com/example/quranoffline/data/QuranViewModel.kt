@@ -536,20 +536,17 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         state.value = state.value.copy(downloadedAyahs = 0, notice = "حُذفت ملفات صوت السورة $surah من التخزين المحلي.")
     }
 
-    /** True once the user turned the text back on during tasmee: later tasmee sessions then start with visible text. */
-    private var keepTextVisibleInTasmee = false
+    /** True while this session runs without a recognizer (no connection): the tasmee behaves the same, nothing is recognised. */
+    private var silentTasmee = false
+
+    /** The no-connection line is shown once per session, not on every press. */
+    private var noRecognizerNoticeShown = false
 
     /** How the page looked before the microphone was tapped, so a session that fails can put it back exactly. */
     private var hiddenBeforeListening = false
 
     /** True while the text on screen is hidden because a tasmee session hid it (not because the reader chose to). */
     private var tasmeeHidText = false
-
-    fun toggleHidden() {
-        val next = !state.value.hidden
-        if (state.value.listening) { keepTextVisibleInTasmee = !next; tasmeeHidText = next }
-        state.value = state.value.copy(hidden = next)
-    }
 
     fun playAyah(surah: Int, ayah: Int) = startReader(ReaderScope.AYAH, surah, ayah)
 
@@ -816,11 +813,10 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startListening() {
         lastHifzIndex = -1
-        // No connection means Android SpeechRecognizer cannot recognise anything, so a session here would hide the
-        // text and reveal nothing. Say so and leave the page exactly as it is.
-        MicStart.offlineNotice(hasInternet(getApplication<Application>())).let { offline ->
-            if (offline != null) { state.value = state.value.copy(notice = offline); return }
-        }
+        // No connection means no recognizer, not a broken session: the tasmee starts exactly as it does online, with the
+        // text hidden, and simply recognises nothing. Nothing waits, nothing fails, and the page never jumps.
+        silentTasmee = false
+        noRecognizerNoticeShown = false
         hiddenBeforeListening = state.value.hidden
         if (!state.value.assetsReady) { state.value = state.value.copy(notice = "انتظر اكتمال تحميل النص والتوقيتات أولاً."); return }
         if (state.value.allAyahs.isEmpty() || state.value.metadata == null) { state.value = state.value.copy(notice = "تعذر تجهيز ترتيب صفحات المصحف."); return }
@@ -867,13 +863,13 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         val startVisibleAyahs = page(state.value.allAyahs, state.value.metadata!!, startPage)
         activeCorrection = null
         correctionWasListening = false
-        tasmeeHidText = !keepTextVisibleInTasmee
+        tasmeeHidText = true
         state.value = state.value.copy(
             ayahs = startVisibleAyahs,
             currentPage = startPage,
             pageWordOffset = globalWordOffset(state.value.allAyahs, startVisibleAyahs.firstOrNull()),
             listening = true,
-            hidden = !keepTextVisibleInTasmee, // v23: text hides when tasmee starts; words appear one by one as they are said
+            hidden = true, // v23: text hides when tasmee starts; words appear one by one as they are said
             rawTranscript = "",
             transcript = "",
             evaluation = null,
@@ -894,7 +890,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             correctionFirstWordInAyah = -1,
             notice = if (state.value.inputMode == RecitationInputMode.TYPING) "وضع الكتابة جاهز؛ أدخل النص ثم اضغط إرسال." else "جارٍ التعرف عبر الإنترنت؛ لا يُحفظ صوتك في التطبيق.",
         )
-        if (!writingModeActive) startRecognitionSession()
+        if (!writingModeActive) startRecognitionOrSilent()
     }
 
     fun startTypedRecitation() {
@@ -927,6 +923,18 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 endOfUtterance = true,
             ),
         )
+    }
+
+    /** Starts the recognizer, or runs the session without one when there is no connection. Either way the tasmee is the same. */
+    private fun startRecognitionOrSilent() {
+        if (MicStart.offlineNotice(hasInternet(getApplication<Application>())) == null) {
+            silentTasmee = false
+            startRecognitionSession()
+        } else {
+            silentTasmee = true
+            noRecognizerNoticeShown = true
+            state.value = state.value.copy(notice = MicStart.OFFLINE_NOTICE)
+        }
     }
 
     private fun startRecognitionSession() {
@@ -1020,7 +1028,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             correctionFirstWordInAyah = -1,
             notice = "بدأت جلسة جديدة من السورة ${state.value.allAyahs[previousAyahIndex].surah}، الآية ${state.value.allAyahs[previousAyahIndex].ayah}.",
         )
-        if (!writingModeActive) startRecognitionSession()
+        if (!writingModeActive) startRecognitionOrSilent()
     }
 
     private fun handleRecognitionUpdate(update: RecognitionUpdate) {
@@ -1209,8 +1217,19 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             is RecognitionUpdate.Failed -> {
                 if (activeCorrection != null) return
                 progressTracker = null
-                // The page must not stay blank: a failed session returns the text to how it was before the tap.
-                state.value = MicStart.afterFailure(state.value, hiddenBeforeListening, update.message)
+                if (MicStart.sessionWithoutRecognizer(hasInternet(getApplication<Application>()), update.noNetwork)) {
+                    // No network is not a broken session: the tasmee keeps running silently with the text hidden, and stopping
+                    // brings the page back as usual. Same rule offline and for a mid-session drop, so the page never jumps.
+                    onlineSession?.stop(); onlineSession = null
+                    silentTasmee = true
+                    if (!noRecognizerNoticeShown) {
+                        noRecognizerNoticeShown = true
+                        state.value = state.value.copy(notice = MicStart.OFFLINE_NOTICE)
+                    }
+                } else {
+                    // Any other failure: the page must not stay blank, so the session returns the text to how it was before the tap.
+                    state.value = MicStart.afterFailure(state.value, hiddenBeforeListening, update.message)
+                }
             }
             RecognitionUpdate.Stopped -> {
                 if (activeCorrection != null || activeBasmalaCorrection != null) return
@@ -1624,6 +1643,8 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stopListening(revealText: Boolean = false) {
         tasmeeEndIndex = -1
+        silentTasmee = false
+        noRecognizerNoticeShown = false
         persistCheckpoint(state.value.currentAyahIndex, state.value.currentWordInAyah)
         recognitionGeneration++
         readerGeneration++

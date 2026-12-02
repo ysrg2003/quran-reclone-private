@@ -12,9 +12,9 @@ android {
         applicationId = System.getenv("RECLONE_APP_ID") ?: "com.example.quranoffline"
         minSdk = 26
         targetSdk = 35
-        versionCode = 29
+        versionCode = 32
         manifestPlaceholders["appLabel"] = System.getenv("RECLONE_APP_LABEL_HEX")?.let { h -> String(h.chunked(2).map { it.toInt(16).toByte() }.toByteArray(), Charsets.UTF_8) } ?: System.getenv("RECLONE_APP_LABEL") ?: "Quran Memorization Online"
-        versionName = "1.0.9"
+        versionName = "1.0.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -32,11 +32,10 @@ android {
 
     buildTypes {
         release {
-            // Private test build: non-debuggable (R8 too heavy for the build machine) and signed with the debug key so it
-            // installs over the earlier debug-signed test build with the same app id.
+            // 1.0.10: 1.0.9 plus R8 shrinking and unused-resource removal (approved by the owner on the 1.0.9-r8test build).
             signingConfig = if (System.getenv("RECLONE_KS") != null) signingConfigs.getByName("reclone") else signingConfigs.getByName("debug")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }

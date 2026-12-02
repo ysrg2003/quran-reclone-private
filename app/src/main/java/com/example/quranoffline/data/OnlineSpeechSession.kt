@@ -57,7 +57,7 @@ class OnlineSpeechSession(
                     scheduleRestart()
                 } else {
                     active.set(false)
-                    onUpdate(RecognitionUpdate.Failed("تعذر التعرف عبر الإنترنت، رمز الخطأ $error."))
+                    onUpdate(RecognitionUpdate.Failed("تعذر التعرف عبر الإنترنت، رمز الخطأ $error.", noNetwork = error in NETWORK_ERRORS))
                 }
             }
 
@@ -184,5 +184,13 @@ class OnlineSpeechSession(
          * connection the provider fails the same way every time, so retrying only left the screen hidden and empty.
          */
         internal fun recoverable(error: Int): Boolean = error in TRANSIENT_ERRORS
+
+        /** Errors that mean "there is no network", where the answer is a silent tasmee, not a failed session. */
+        private val NETWORK_ERRORS = setOf(
+            SpeechRecognizer.ERROR_NETWORK,
+            SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
+            SpeechRecognizer.ERROR_SERVER,
+            SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
+        )
     }
 }

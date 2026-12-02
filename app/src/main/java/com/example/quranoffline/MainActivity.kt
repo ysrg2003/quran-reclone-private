@@ -59,8 +59,6 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -375,7 +373,6 @@ private fun QuranOfflineApp(
             )
             4 -> ReaderScreen(
                 state = state,
-                onToggleHidden = viewModel::toggleHidden,
                 onStart = {
                     if (state.listening) viewModel.stopListening() else startRecitation()
                 },
@@ -1370,7 +1367,6 @@ private fun HistoryScreen(
 @Composable
 private fun ReaderScreen(
     state: com.example.quranoffline.data.QuranUiState,
-    onToggleHidden: () -> Unit,
     onStart: () -> Unit,
     onInputModeChange: (RecitationInputMode) -> Unit,
     onTypedInputChange: (String) -> Unit,
@@ -1422,11 +1418,6 @@ private fun ReaderScreen(
         item {
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onToggleHidden, modifier = Modifier.weight(1f)) {
-                        Icon(if (state.hidden) Icons.Default.Visibility else Icons.Default.VisibilityOff, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (state.hidden) "إظهار النص" else "إخفاء النص")
-                    }
                     OutlinedButton(onClick = onSave, modifier = Modifier.weight(1f)) {
                         Icon(Icons.Default.Refresh, contentDescription = null)
                         Spacer(Modifier.width(6.dp))

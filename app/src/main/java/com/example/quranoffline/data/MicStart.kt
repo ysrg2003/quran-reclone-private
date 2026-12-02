@@ -9,10 +9,16 @@ package com.example.quranoffline.data
  * does not start a session at all, and a session that fails puts the page back the way it was.
  */
 internal object MicStart {
-    const val OFFLINE_NOTICE = "التسميع الصوتي يحتاج اتصالاً بالإنترنت. الآيات ظاهرة كما هي، وتلاوة الحصري تعمل بدون اتصال."
+    const val OFFLINE_NOTICE = "لا يوجد اتصال، التسميع يعمل بدون تعرّف صوتي."
 
-    /** Non-null when the microphone must not start: the caller shows this and leaves the page untouched. */
+    /** Non-null when there is no connection: this session runs without a recognizer (the tasmee itself is unchanged). */
     fun offlineNotice(online: Boolean): String? = if (online) null else OFFLINE_NOTICE
+
+    /**
+     * True when this session must run without a recognizer. Offline and a mid-session network drop are the same case:
+     * the tasmee keeps its hidden text and simply recognises nothing, so the page never jumps and nothing hangs.
+     */
+    fun sessionWithoutRecognizer(online: Boolean, failureNoNetwork: Boolean): Boolean = !online || failureNoNetwork
 
     /** A session that ended by itself: listening stops and the text returns to how it was before the microphone was tapped. */
     fun afterFailure(state: QuranUiState, hiddenBeforeListening: Boolean, message: String): QuranUiState =

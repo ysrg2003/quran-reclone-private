@@ -33,6 +33,9 @@ object SetupColors {
     val creditText = Color(0x99FFFFFF)
 }
 
+/** Shown under the bar on the first-run screen: once only, at most 20 seconds (FirstOpenSetup.HARD_MAX_MS), while the app is prepared. */
+const val ONCE_ONLY_LINE = "شاشة تُعرض مرة واحدة فقط، وتستغرق حتى ٢٠ ثانية لتجهيز التطبيق."
+
 private val Decelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f) // Material "emphasized decelerate"
 
 /** Arabic-Indic digits, e.g. 35 -> ٣٥. */
@@ -76,6 +79,9 @@ fun SetupScreenContent(fraction: Float, reciterLine: String?, iconBg: androidx.c
             }
             Spacer(Modifier.height(14.dp))
             Text(if (pct > 0) "جارٍ تجهيز التطبيق · ${arabicDigits(pct)}٪" else "جارٍ تجهيز التطبيق", color = SetupColors.statusText, fontSize = 14.sp, maxLines = 1)
+            // One calm sentence: this screen is once-only and short. The cap it names is FirstOpenSetup.HARD_MAX_MS (20 s).
+            Spacer(Modifier.height(10.dp))
+            Text(ONCE_ONLY_LINE, color = SetupColors.subtitleText, fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.width(300.dp))
         }
         // Credits: small, at the bottom.
         Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).graphicsLayer { alpha = creditIn.value }, horizontalAlignment = Alignment.CenterHorizontally) {
