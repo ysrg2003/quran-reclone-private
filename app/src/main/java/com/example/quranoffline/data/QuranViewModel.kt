@@ -576,6 +576,11 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         state.value = state.value.copy(selectedAyahIndices = emptyList(), selectionBase = -1, notice = "أُلغي تحديد الآيات.")
     }
 
+    /** Same, without a notice: used when an action that never started is cleaned up and its own message must stay on screen. */
+    fun clearAyahSelectionSilently() {
+        state.value = state.value.copy(selectedAyahIndices = emptyList(), selectionBase = -1)
+    }
+
     fun playSelectedAyahs() {
         val selected = state.value.selectedAyahIndices
         if (selected.isEmpty()) {
@@ -1644,10 +1649,21 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
             correctionPhase = CorrectionPhase.LISTENING,
             readerPlaying = false,
             readerCurrentKey = null,
-            hidden = hiddenAfterStop(state.value.hidden, revealText),
+            hidden = hiddenAfterStop(state.value.hidden, revealText, state.value.listening, hiddenBeforeListening),
             tasmeeRange = null,
         )
         tasmeeHidText = false
+    }
+
+    /**
+     * System back while an action runs: end the action and put the page back, instead of leaving the reader with the text
+     * hidden, the bars gone and the microphone still running.
+     */
+    fun stopActiveAction() {
+        if (state.value.listening) stopListening(revealText = true)
+        if (state.value.correctionPlaying) stopCorrection()
+        if (state.value.readerPlaying) stopReader()
+        if (tasmeeHidText) { tasmeeHidText = false; if (state.value.hidden) state.value = state.value.copy(hidden = false) }
     }
 
     /**
@@ -2214,7 +2230,17 @@ internal fun QuranUiState.withoutTasmeeMarks(): QuranUiState = copy(
     currentSpokenWord = null, currentSpokenWordIndex = -1, correctionMessage = null, tasmeeRange = null,
 )
 
-internal fun hiddenAfterStop(hidden: Boolean, revealText: Boolean): Boolean = if (revealText) false else hidden
+internal fun hiddenAfterStop(
+    hidden: Boolean,
+    revealText: Boolean,
+    wasListening: Boolean = false,
+    hiddenBeforeListening: Boolean = false,
+): Boolean = when {
+    revealText -> false
+    // A tasmee session hid the text; stopping it returns the page to how it was before the microphone was tapped.
+    wasListening -> hiddenBeforeListening
+    else -> hidden
+}
 
 /** What the page must look like after leaving the reader: a tasmee session may not leave it hidden, a deliberate hide stays. */
 internal fun hiddenAfterExit(listening: Boolean, hidden: Boolean, tasmeeHidText: Boolean): Boolean =

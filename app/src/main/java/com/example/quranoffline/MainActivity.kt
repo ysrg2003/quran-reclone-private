@@ -246,7 +246,11 @@ private fun QuranOfflineApp(
     var immersive by rememberSaveable { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
     // The reading tab is the full-screen page reader; leaving it returns to the memorization tab.
-    LaunchedEffect(tab) { if (tab == 4) immersive = true }
+    LaunchedEffect(tab) {
+        if (tab == 4) immersive = true
+        // Leaving the reading tab by any route ends the action it was running, so no hidden page or live microphone survives it.
+        else if (immersive) { viewModel.leaveRecitation(); immersive = false }
+    }
     var showSettings by remember { mutableStateOf(false) }
     var showGoTo by remember { mutableStateOf(false) }
     var showLegalNotices by rememberSaveable { mutableStateOf(false) }

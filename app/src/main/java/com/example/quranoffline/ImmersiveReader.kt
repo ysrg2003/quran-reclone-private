@@ -61,7 +61,17 @@ internal fun ImmersiveReader(
     val lastTouch = remember { floatArrayOf(0f, 0f) } // plain array: updating it never recomposes
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val context = LocalContext.current
-    BackHandler { if (state.selectedAyahIndices.isNotEmpty()) viewModel.clearAyahSelection() else onExit() }
+    BackHandler {
+        when {
+            // An action that is running owns the first back press: it ends the action and puts the page back. Exiting the
+            // reader here used to leave the text hidden with only the ayah numbers drawn, and the microphone running.
+            infoAyah != null -> infoAyah = null
+            tafsirOpen -> tafsirOpen = false
+            state.listening || state.correctionPlaying || state.readerPlaying -> { viewModel.stopActiveAction(); barsVisible = true }
+            state.selectedAyahIndices.isNotEmpty() -> viewModel.clearAyahSelection()
+            else -> onExit()
+        }
+    }
     val view = LocalView.current
     val activity = LocalContext.current as? Activity
     DisposableEffect(Unit) {
@@ -256,6 +266,13 @@ internal fun ImmersiveReader(
             if (pendingClear == null) return@LaunchedEffect
             if (actionActive) pendingSeen = true
             else if (pendingSeen) { viewModel.clearAyahSelection(); pendingClear = null; pendingSeen = false }
+            else if (BarsPolicy.pendingActionNeverStarted(actionActive, pendingSeen)) {
+                // The action never started (offline microphone, failed playback): release the selection and the bars.
+                kotlinx.coroutines.delay(BarsPolicy.ACTION_START_GRACE_MS)
+                if (pendingClear != null && !actionActive) {
+                    viewModel.clearAyahSelectionSilently(); pendingClear = null; pendingSeen = false; barsVisible = true
+                }
+            }
         }
         val firstSel = state.selectedAyahIndices.firstOrNull()?.let { state.allAyahs.getOrNull(it) }
         if (firstSel != null && circleClosedFor != state.selectedAyahIndices) {

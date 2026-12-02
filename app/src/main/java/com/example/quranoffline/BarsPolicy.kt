@@ -11,4 +11,14 @@ object BarsPolicy {
 
     /** Bars come back only after the action has stayed finished for this long (ignores brief busy flicker between queue items). */
     const val RESTORE_DELAY_MS = 700L
+
+    /** How long an action may take to actually start before the selection it left behind is released anyway. */
+    const val ACTION_START_GRACE_MS = 4_000L
+
+    /**
+     * A pending action that never became active (offline microphone, a playback that failed) used to leave the ayah
+     * selection in place for good, and with a selection on screen a tap no longer toggles the bars. After the grace
+     * period this answers true, and the selection and the bars are released.
+     */
+    fun pendingActionNeverStarted(actionActive: Boolean, pendingSeen: Boolean): Boolean = !actionActive && !pendingSeen
 }
