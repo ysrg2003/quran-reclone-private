@@ -148,8 +148,21 @@ class MainActivity : ComponentActivity() {
         uri?.let(quranViewModel::restoreBackup)
     }
 
+    private val setupVisible = androidx.compose.runtime.mutableStateOf(false)
+    private var closeSetup: () -> Unit = {}
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // First-open setup screen. The ViewModel is created here, now, so the real loading runs behind the screen (it used to be created lazily
+        // by the main screen, which was not shown yet, so nothing ever advanced). The watchdog below is a main-looper timer outside Compose:
+        // whatever state the bar, the layout download or the audio is in, the screen closes WATCHDOG_MS after the activity starts.
+        setupVisible.value = FirstOpenSetup.shouldShow(applicationContext)
+        if (setupVisible.value) {
+            val bars = FirstOpenSetup.Bars(window).also { it.apply() }
+            closeSetup = { if (setupVisible.value) { setupVisible.value = false; FirstOpenSetup.markDone(applicationContext); bars.restore() } }
+            quranViewModel.hashCode()
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ closeSetup() }, FirstOpenSetup.WATCHDOG_MS)
+        }
         window.decorView.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
         setContent {
             val appearanceSpec = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(AppearanceStore.load(applicationContext)) }
@@ -158,8 +171,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalAppearance provides appearance, LocalAppearanceSpec provides appearanceSpec.value, LocalAppearanceEdit provides editAppearance) {
             QuranOfflineTheme {
                 // First open after a fresh install: setup screen with the real progress. The app underneath is not composed until it closes, so its first-run dialogs wait too.
-                var showSetup by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(FirstOpenSetup.shouldShow(applicationContext)) }
-                if (showSetup) FirstOpenSetupScreen { showSetup = false } else
+                if (setupVisible.value) FirstOpenSetupScreen { closeSetup() } else
                 QuranOfflineApp(
                     viewModel = quranViewModel,
                     onRequestMicrophone = {

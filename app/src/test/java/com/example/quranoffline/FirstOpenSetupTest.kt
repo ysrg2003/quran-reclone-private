@@ -21,13 +21,18 @@ class FirstOpenSetupTest {
     }
     @Test fun errorOrOfflineEndsTheWaitAtOnce() { assertTrue(close(2_500, ended = true)) }
     @Test fun doesNotCloseWhileSetupIsStillRunning() {
-        assertFalse(close(20_000, setupDone = false, local = false, localAt = null, started = true, ended = true))
-        assertFalse(close(10_000, setupDone = false, started = true, ended = true))
+        assertFalse(close(11_000, setupDone = false, local = false, localAt = null, started = true, ended = true))
+        assertFalse(close(9_000, setupDone = false, started = true, ended = true))
     }
-    @Test fun slowLayoutDownloadContinuesInTheBackgroundAfter25s() {
-        assertFalse(close(24_900, setupDone = false, localAt = 0)); assertTrue(close(25_000, setupDone = false, localAt = 0))
+    @Test fun slowLayoutDownloadContinuesInTheBackgroundAfter10s() {
+        assertFalse(close(9_900, setupDone = false, localAt = 0)); assertTrue(close(10_000, setupDone = false, localAt = 0))
     }
-    @Test fun hardCap() { assertTrue(close(60_000, setupDone = false, local = false, localAt = null)) }
+    @Test fun hardCapNeedsNoProgressAtAll() {
+        // Nothing started, nothing reported, no audio: still closes at the deadline.
+        assertFalse(close(11_900, setupDone = false, local = false, localAt = null)); assertTrue(close(12_000, setupDone = false, local = false, localAt = null))
+        assertEquals(FirstOpenSetup.HARD_MAX_MS, FirstOpenSetup.WATCHDOG_MS)
+        assertTrue(FirstOpenSetup.WATCHDOG_MS <= 12_000L)
+    }
 
     @Test fun barOnlyMovesWithRealWork() {
         assertEquals(0f, SetupProgress.fraction(0, 0, Layout.UNKNOWN), 0f)

@@ -8,16 +8,16 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,11 +49,28 @@ object FirstOpenSetup {
     }
     fun markDone(context: Context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DONE, true).apply() }
 
+    /** Status and navigation bars take the screen's own colours (light icons) while it is up; the previous values come back when it closes. */
+    class Bars(private val window: android.view.Window) {
+        private val oldStatus = window.statusBarColor
+        private val oldNav = window.navigationBarColor
+        private val oldLight = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars
+        fun apply() {
+            window.statusBarColor = SetupColors.top.toArgb(); window.navigationBarColor = SetupColors.bottom.toArgb()
+            androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply { isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false }
+        }
+        fun restore() {
+            window.statusBarColor = oldStatus; window.navigationBarColor = oldNav
+            androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = oldLight
+        }
+    }
+
     const val MIN_SHOW_MS = 2_500L      // entrance animation always gets this long
     const val AUDIO_START_WAIT_MS = 3_000L // a stream that has not started by now is not waited for
     const val AUDIO_MAX_MS = 8_000L     // the screen never waits longer than this for the Basmala
-    const val SETUP_MAX_MS = 25_000L    // after local load, a slow layout download continues in the background
-    const val HARD_MAX_MS = 60_000L     // the screen never holds the app longer than this, whatever is still running
+    const val SETUP_MAX_MS = 10_000L    // after local load, a slow layout download continues in the background
+    const val HARD_MAX_MS = 12_000L     // the screen never holds the app longer than this, whatever is still running
+    /** Main-looper watchdog posted by the Activity itself, outside Compose: same deadline, independent of the bar, the layout download and the audio. */
+    const val WATCHDOG_MS = 12_000L
 
     /** Pure decision, tested: may the screen close now? */
     fun mayClose(elapsedMs: Long, setupFinished: Boolean, localFinished: Boolean, audioStarted: Boolean, audioEnded: Boolean, localFinishedAtMs: Long?): Boolean {
@@ -90,21 +107,16 @@ object FirstOpenSetup {
 @Composable
 fun FirstOpenSetupScreen(onFinished: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    // The reciter of the streamed ayah is credited from the first frame, so the bottom block never shifts when sound starts.
+    val reciterLine = remember { Reciters.ensureLoaded(context); "التلاوة: ${Reciters.byId(Reciters.currentId).label}" }
     val local by SetupProgress.localDone.collectAsState()
     val pages by SetupProgress.layoutPages.collectAsState()
     val layout by SetupProgress.layout.collectAsState()
     var audioStarted by remember { mutableStateOf(false) }
     var audioEnded by remember { mutableStateOf(false) }
-    val target = SetupProgress.fraction(local, pages, layout)
     var shown by remember { mutableFloatStateOf(0f) }
-    shown = maxOf(shown, target) // never goes backwards
-    val animated by animateFloatAsState(shown, tween(350), label = "setup-progress")
-
-    // Entrance: icon scales and fades in, text follows.
-    val enter = remember { Animatable(0f) }
-    val textIn = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 120f)) }
-    LaunchedEffect(Unit) { delay(350); textIn.animateTo(1f, tween(600)) }
+    shown = maxOf(shown, SetupProgress.fraction(local, pages, layout)) // never goes backwards
+    val animated by animateFloatAsState(shown, tween(350, easing = FastOutSlowInEasing), label = "setup-progress")
 
     val basmala = remember { FirstOpenSetup.Basmala(context, { audioStarted = true }, { audioEnded = true }) }
     LaunchedEffect(Unit) { basmala.start() }
@@ -124,26 +136,11 @@ fun FirstOpenSetupScreen(onFinished: () -> Unit) {
         FirstOpenSetup.markDone(context)
         onFinished()
     }
-
-    val g = Color(0xFF1F5045)
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF276456), g, Color(0xFF183D33)))), contentAlignment = Alignment.Center) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(132.dp).scale(0.6f + 0.4f * enter.value).alpha(enter.value.coerceIn(0f, 1f)).clip(RoundedCornerShape(30.dp))) {
-                Image(painterResource(R.drawable.ic_launcher_bg), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                Image(painterResource(R.drawable.ic_launcher_fg), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-            }
-            Spacer(Modifier.height(28.dp))
-            Column(Modifier.alpha(textIn.value), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("ترتيلك", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Text("اقرأ وارتق ورتل", color = Color(0xFFD6EEE5), fontSize = 16.sp)
-            }
-            Spacer(Modifier.height(40.dp))
-            LinearProgressIndicator(progress = { animated }, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)), color = Color(0xFFE8D9A0), trackColor = Color(0x33FFFFFF))
-            Spacer(Modifier.height(10.dp))
-            Text("جارٍ تجهيز التطبيق… ${(animated * 100).toInt()}٪".replace(Regex("[0-9]")) { ('٠' + it.value.toInt() - '0'.code).toString() }, color = Color(0xFFD6EEE5), fontSize = 13.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(28.dp))
-            val credit = if (audioStarted) "التلاوة: ${Reciters.byId(Reciters.currentId).label}\nQuran data provided by Quran Foundation" else "Quran data provided by Quran Foundation"
-            Text(credit, color = Color(0x99FFFFFF), fontSize = 11.sp, textAlign = TextAlign.Center)
-        }
-    }
+    SetupScreenContent(
+        fraction = animated,
+        reciterLine = reciterLine,
+        iconBg = painterResource(R.drawable.ic_launcher_bg),
+        iconFg = painterResource(R.drawable.ic_launcher_fg),
+        iconFades = android.os.Build.VERSION.SDK_INT < 31,
+    )
 }

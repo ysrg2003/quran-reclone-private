@@ -1,10 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Dark green app: status bar and navigation bar use the setup screen's own two ends of its gradient, with light icons. -->
     <style name="Theme.QuranOffline" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#45238A</item>
-        <item name="android:navigationBarColor">#F6F5F8</item>
+        <item name="android:statusBarColor">#14382F</item>
+        <item name="android:navigationBarColor">#0B241E</item>
+        <item name="android:windowBackground">#0B241E</item>
         <item name="android:colorAccent">#FF6F61</item>
     </style>
 </resources>
