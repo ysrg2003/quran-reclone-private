@@ -20,7 +20,7 @@ History: the file was present in approved-010, removed in v11 as part of the lic
 
 ## Tafsir | التفاسير
 Provided through the Quran Foundation API, by book and author:
-No tafsir text is bundled in the app. When the app's own content host is configured, tafsir and the page layout are downloaded from it; it is built from Quran Foundation Content Sync. Tafsir is requested from the Quran Foundation API and kept on the device. Copies older than 7 days are refreshed from the API in the background; if the refresh fails, the old copy stays until it succeeds. The downloaded Quran Foundation page layout follows the same rule.
+No tafsir text is bundled in the app. When the app's own content host is configured, tafsir and the page layout are downloaded from it; it is built from Quran Foundation Content Sync and re-synced every 3 days, inside the 7-day limit the Developer Terms set. Tafsir is requested from the Quran Foundation API and kept on the device. Copies older than 7 days are refreshed from the API in the background; if the refresh fails, the old copy stays until it succeeds. The downloaded Quran Foundation page layout follows the same rule.
 - التفسير الميسر (At-Tafsir al-Muyassar), King Fahd Glorious Quran Printing Complex
 - الجامع لأحكام القرآن (Al-Jami li-Ahkam al-Quran), al-Qurtubi
 - معالم التنزيل (Ma'alim at-Tanzil), al-Baghawi
@@ -31,6 +31,11 @@ No tafsir text is bundled in the app. When the app's own content host is configu
 The Quran text follows the Madinah Mushaf data of the King Fahd Glorious Quran Printing Complex (KFGQPC). The font "KFGQPC HAFS Uthmanic Script" (version 2.0) is copyright 2010 King Fahd Glorious Quran Printing Complex, AlMadinah AlMunawarrah. It is used unmodified. The license text carried inside the font file allows free use, copying and distribution, and says the font may not be sold, modified, altered, translated, reverse engineered or reproduced, and that KFGQPC keeps full title and ownership.
 
 Status: the KFGQPC font and the text, layout and pronunciation reference files prepared from KFGQPC Madinah Mushaf data are used unmodified. No written permission from KFGQPC has been obtained.
+
+## Speech matching forms | صيغ مطابقة النطق
+`app/src/main/assets/quran/recognizer_forms.json` (about 0.95 MB) holds, for each ayah, the words a speech-to-text service writes when that ayah is recited in standard spelling. It is used only to compare what the recognizer heard; the Quran text on screen is never changed by it and these forms are never displayed.
+
+Where it came from: Quran.com API v4, endpoint `/api/v4/quran/verses/imlaei` (Quran Foundation), diacritics stripped, plus this app's own recognizer rules that join a standalone vocative particle to the word after it. The fetch that produced the committed file was made on 2026-12-02, and `tools/gen_recognizer_forms.py` regenerates it and reproduces every entry. It is Quran Foundation data under the Developer Terms, used inside the app as comparison data, not displayed.
 
 ## Metadata | بيانات التنظيم
 Surah, juz and page structure data from Tanzil (https://tanzil.net), Creative Commons Attribution 3.0 (full text: LICENSE-CC-BY-3.0.txt).

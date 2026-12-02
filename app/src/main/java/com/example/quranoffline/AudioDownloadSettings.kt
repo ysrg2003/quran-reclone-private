@@ -123,7 +123,7 @@ fun AudioDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
                 Text("تنزيل صوت الكلمات تلقائيًا في الخلفية", Modifier.weight(1f))
                 Switch(checked = autoW, onCheckedChange = { autoW = it; mgr.autoWords = it })
             }
-            Text("ملاحظة: صوت الكلمات اختياري وحجمه كبير (نحو 4 جيغابايت). التنزيل التلقائي متوقف افتراضيًا؛ النص مدمج أصلًا في التطبيق، وصوت الكلمة يُبثّ من الإنترنت عند الحاجة.", color = Color(0xFF66736C))
+            Text("ملاحظة: صوت الكلمات اختياري وحجمه كبير (3.74 جيجابايت، مقاس فعليًا). التنزيل التلقائي متوقف افتراضيًا؛ النص مدمج أصلًا في التطبيق، وصوت الكلمة يُبثّ من الإنترنت عند الحاجة.", color = Color(0xFF66736C))
             OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء قائمة السور" else "اختيار السور للتنزيل") }
             if (expanded) SurahMultiPicker(suras, sel) { sel = it }
             if (expanded) SelectionGroupRow(
@@ -180,7 +180,7 @@ fun WordAudioSettingsCard(suras: List<QuranSuraMetadata>) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("صوت الكلمات (اختياري)", fontWeight = FontWeight.Bold, color = Color(0xFF123F35))
             Text("ملفات صوت كل كلمة من Quran.com، تُحفظ في تخزين التطبيق الخاص فقط. بدون تنزيل يبقى صوت الكلمة عبر الإنترنت كما كان. لا يُستخدم الملف المحلي إلا إذا طابقت الكلمة وعددها بيانات Quran.com.", color = Color(0xFF66736C))
-            Text("الحجم الكلي: ${mb(total)} ${if (exact) "(مقاس فعليًا)" else "(تقدير غير مقاس: تعذّر تحميل جدول الأحجام)"}. المنزّل الآن: ${mb(used)}.")
+            Text(if (exact) "الحجم الكلي: ${mb(total)} (مقاس فعليًا). المنزّل الآن: ${mb(used)}." else "الحجم الكلي غير متاح: تعذّر تحميل جدول الأحجام. المنزّل الآن: ${mb(used)}.")
             OutlinedButton(onClick = { mgr.measureWords(suras.map { it.index }) }, Modifier.fillMaxWidth()) { Text("إعادة قياس الأحجام على هذا الجهاز (${mgr.wordMeasured()}/114)") }
             OutlinedButton(onClick = { expanded = !expanded }, Modifier.fillMaxWidth()) { Text(if (expanded) "إخفاء قائمة السور" else "اختيار السور لتنزيل صوت الكلمات") }
             if (expanded) SurahMultiPicker(suras, sel) { sel = it }
@@ -258,7 +258,7 @@ fun BulkDownloadCard(suras: List<QuranSuraMetadata>) {
             title = { Text(if (kind == AudioDownloadManager.BulkKind.AYAH) "تنزيل كل الآيات؟" else "تنزيل صوت كل الكلمات؟") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (total == null) "الحجم الكلي غير مقاس بعد لهذا القارئ. اضغط «قياس الأحجام» في إعدادات القارئ أولاً." else "الحجم الكلي: ${mb(total)} ${if (exact) "(مقاس فعليًا)" else "(تقدير وليس قياسًا فعليًا)"}")
+                    Text(if (total == null) "الحجم الكلي غير مقاس بعد لهذا القارئ. اضغط «قياس الأحجام» في إعدادات القارئ أولاً." else if (exact) "الحجم الكلي: ${mb(total)} (مقاس فعليًا)" else "الحجم الكلي غير متاح: تعذّر تحميل جدول الأحجام.")
                     if (remaining != null) Text("المتبقي للتنزيل: ${mb(remaining)}")
                     Text("المساحة الحرة على الجهاز: ${mb(free)}")
                     if (remaining != null && !enough) Text("المساحة غير كافية (يلزم المتبقي + 100 ميغابايت احتياطي).", color = Color(0xFF9A3B3B))

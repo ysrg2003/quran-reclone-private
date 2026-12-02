@@ -37,7 +37,6 @@ object KhatmaReminders {
         context.getSharedPreferences("quran_reminder_sound", Context.MODE_PRIVATE).edit().putInt("duff_hits", hits.coerceIn(1, 4)).apply()
     }
 
-    private fun soundRes(hits: Int) = when (hits) { 1 -> R.raw.khatma_duff_1; 3 -> R.raw.khatma_duff_3; 4 -> R.raw.khatma_duff_4; else -> R.raw.khatma_duff_2 }
     private fun channelId(hits: Int) = CHANNEL_PREFIX + hits
 
     private fun pending(context: Context, kind: SaveMarkKind, repeatNo: Int): PendingIntent =
@@ -96,11 +95,11 @@ object KhatmaReminders {
         arm(context, System.currentTimeMillis() + s.repeatMinutes * 60_000L, pending(context, s.kind, nextRepeatNo))
     }
 
-    /** The phone's own notification sound; if none is set (or it cannot be resolved), the bundled frame-drum hit so the reminder is never silent. */
+    /** The phone's own notification sound; if none can be resolved, the system default notification URI. No sound file is bundled in the app. */
     private fun soundUri(context: Context, hits: Int): android.net.Uri {
         val actual = runCatching { android.media.RingtoneManager.getActualDefaultRingtoneUri(context, android.media.RingtoneManager.TYPE_NOTIFICATION) }.getOrNull()
         val usable = actual?.takeIf { u -> runCatching { android.media.RingtoneManager.getRingtone(context, u)?.getTitle(context) != null }.getOrDefault(false) }
-        return usable ?: android.net.Uri.parse("android.resource://" + context.packageName + "/" + soundRes(hits))
+        return usable ?: android.provider.Settings.System.DEFAULT_NOTIFICATION_URI
     }
 
     /** What the phone really has for the reminder channel (shown in the Khatmas status line so a silent channel is visible). */

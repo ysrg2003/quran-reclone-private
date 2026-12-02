@@ -51,7 +51,7 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
             }
             book.gapNote?.let { Text("ملاحظة: $it", fontSize = 11.sp, color = Color(0xFF8A5A00)) }
             Text("المنزّل لهذا الكتاب: $done من $totalAyahs آية (${"%.1f".format(java.util.Locale.ROOT, used / 1048576.0)} ميغابايت). الآيات التي لا يوفر الـAPI تفسيرًا لها تُحتسب مفحوصة.", color = Color(0xFF66736C))
-            Text(if (netTotal != null && diskTotal != null) "حجم الكتاب كاملاً: تنزيل ${mb(netTotal)} من الإنترنت (مقاس فعليًا)، ويشغل نحو ${mb(diskTotal)} على الجهاز (تقدير من ملفات الخادم)." else "حجم هذا الكتاب غير متاح.", fontWeight = FontWeight.SemiBold)
+            Text(if (netTotal != null && diskTotal != null) "حجم الكتاب كاملاً: تنزيل ${mb(netTotal)} من الإنترنت (مقاس فعليًا)، ويشغل ${mb(diskTotal)} على الجهاز (حجم الملفات التي يحفظها التطبيق)." else "حجم هذا الكتاب غير متاح.", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { confirmBook = true }) { Text("تنزيل الكتاب كاملاً") }
                 if (anyRunning) OutlinedButton(onClick = { suras.forEach { mgr.pause(bookId, it.index) } }) { Text("إيقاف مؤقت للكل") }
@@ -62,7 +62,7 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
                 selected = suras.filter { it.index in sel },
                 sizeText = suras.filter { it.index in sel }.let { chosen ->
                     val net = chosen.map { MeasuredSizes.tafsirNet(ctx, bookId, it.index) }; val disk = chosen.map { MeasuredSizes.tafsirDisk(ctx, bookId, it.index) }
-                    if (chosen.isEmpty()) "" else if (net.any { it == null } || disk.any { it == null }) "حجم المحدد غير متاح كاملاً." else "حجم المحدد: تنزيل ${mb(net.filterNotNull().sum())} (مقاس فعليًا)، ويشغل نحو ${mb(disk.filterNotNull().sum())} على الجهاز (تقدير). المساحة الحرة: ${mb(AudioDownloadManager.get(ctx).freeBytes())}."
+                    if (chosen.isEmpty()) "" else if (net.any { it == null } || disk.any { it == null }) "حجم المحدد غير متاح كاملاً." else "حجم المحدد: تنزيل ${mb(net.filterNotNull().sum())} (مقاس فعليًا)، ويشغل ${mb(disk.filterNotNull().sum())} على الجهاز (حجم الملفات التي يحفظها التطبيق). المساحة الحرة: ${mb(AudioDownloadManager.get(ctx).freeBytes())}."
                 },
                 running = suras.filter { it.index in sel }.count { (jobs[mgr.key(bookId, it.index)] ?: TafsirDownloadManager.JobState()).running },
                 complete = suras.filter { it.index in sel }.count { counts[it.index] >= it.ayahCount },
@@ -96,8 +96,8 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(if (netTotal != null) "حجم التنزيل: ${mb(netTotal)} (مقاس فعليًا)" else "الحجم غير متاح لهذا الكتاب.")
-                    if (diskTotal != null) Text("يشغل على الجهاز: نحو ${mb(diskTotal)}")
-                    if (needDisk != null) Text("المتبقي بعد ما نُزِّل سابقًا: نحو ${mb(needDisk)}")
+                    if (diskTotal != null) Text("يشغل على الجهاز: ${mb(diskTotal)}")
+                    if (needDisk != null) Text("المتبقي بعد ما نُزِّل سابقًا: ${mb(needDisk)}")
                     Text("المساحة الحرة على الجهاز: ${mb(free)}")
                     if (needDisk != null && !enough) Text("المساحة غير كافية (يلزم المتبقي + 50 ميغابايت احتياطي).", color = Color(0xFF9A3B3B))
                 }
