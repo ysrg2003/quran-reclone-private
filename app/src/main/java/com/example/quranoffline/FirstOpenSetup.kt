@@ -67,16 +67,17 @@ object FirstOpenSetup {
     const val MIN_SHOW_MS = 2_500L      // entrance animation always gets this long
     const val AUDIO_START_WAIT_MS = 3_000L // a stream that has not started by now is not waited for
     const val AUDIO_MAX_MS = 8_000L     // the screen never waits longer than this for the Basmala
-    const val SETUP_MAX_MS = 10_000L    // after local load, a slow layout download continues in the background
-    const val HARD_MAX_MS = 12_000L     // the screen never holds the app longer than this, whatever is still running
-    /** Main-looper watchdog posted by the Activity itself, outside Compose: same deadline, independent of the bar, the layout download and the audio. */
-    const val WATCHDOG_MS = 12_000L
+    const val BAR_SETTLE_MS = 600L      // the bar animates to 100%: the screen waits this long after all three are done so it is seen full
+    const val HARD_MAX_MS = 20_000L     // the screen's own cap: if the three are not done by now it closes and the rest carries on in the background
+    /** Main-looper watchdog posted by the Activity itself, outside Compose: the backstop behind the screen's own cap, never what closes it in normal use. */
+    const val WATCHDOG_MS = 25_000L
 
     /** Pure decision, tested: may the screen close now? */
     fun mayClose(elapsedMs: Long, setupFinished: Boolean, localFinished: Boolean, audioStarted: Boolean, audioEnded: Boolean, localFinishedAtMs: Long?): Boolean {
         if (elapsedMs >= HARD_MAX_MS) return true
-        if (localFinished && localFinishedAtMs != null && elapsedMs - localFinishedAtMs >= SETUP_MAX_MS) return true
         if (!setupFinished || elapsedMs < MIN_SHOW_MS) return false
+        // 100% on the bar means the local load is done, and the screen closes only after the bar has had time to be seen at 100%.
+        if (localFinishedAtMs == null || elapsedMs - localFinishedAtMs < BAR_SETTLE_MS) return false
         val audioSettled = audioEnded || (!audioStarted && elapsedMs >= AUDIO_START_WAIT_MS) || elapsedMs >= AUDIO_MAX_MS
         return audioSettled
     }
@@ -111,11 +112,12 @@ fun FirstOpenSetupScreen(onFinished: () -> Unit) {
     val reciterLine = remember { Reciters.ensureLoaded(context); "التلاوة: ${Reciters.byId(Reciters.currentId).label}" }
     val local by SetupProgress.localDone.collectAsState()
     val pages by SetupProgress.layoutPages.collectAsState()
-    val layout by SetupProgress.layout.collectAsState()
+    val layoutState by SetupProgress.layout.collectAsState()
+    val fit = if (com.example.quranoffline.data.LineFitCache.ready.value) 1f else (com.example.quranoffline.data.LineFitCache.progress.value ?: 0f)
     var audioStarted by remember { mutableStateOf(false) }
     var audioEnded by remember { mutableStateOf(false) }
     var shown by remember { mutableFloatStateOf(0f) }
-    shown = maxOf(shown, SetupProgress.fraction(local, pages, layout)) // never goes backwards
+    shown = maxOf(shown, SetupProgress.fraction(local, pages, layoutState, fit)) // never goes backwards
     val animated by animateFloatAsState(shown, tween(350, easing = FastOutSlowInEasing), label = "setup-progress")
 
     val basmala = remember { FirstOpenSetup.Basmala(context, { audioStarted = true }, { audioEnded = true }) }
@@ -128,9 +130,15 @@ fun FirstOpenSetupScreen(onFinished: () -> Unit) {
         while (true) {
             delay(100)
             val el = System.currentTimeMillis() - t0
-            val l = SetupProgress.localDone.value; val lay = SetupProgress.layout.value
-            if (l >= SetupProgress.LOCAL_STEPS && localAt == null) localAt = el
-            if (FirstOpenSetup.mayClose(el, SetupProgress.finished(l, lay), l >= SetupProgress.LOCAL_STEPS, audioStarted, audioEnded, localAt)) break
+            val l = SetupProgress.localDone.value
+            val lay = SetupProgress.layout.value
+            val fitNow = if (com.example.quranoffline.data.LineFitCache.ready.value) 1f else (com.example.quranoffline.data.LineFitCache.progress.value ?: 0f)
+            if (SetupProgress.finished(l, lay, fitNow) && localAt == null) localAt = el
+            if (FirstOpenSetup.mayClose(el, SetupProgress.finished(l, lay, fitNow), l >= SetupProgress.LOCAL_STEPS, audioStarted, audioEnded, localAt)) {
+                LaunchTiming.mark(if (el >= FirstOpenSetup.HARD_MAX_MS) "setup closed by its ${FirstOpenSetup.HARD_MAX_MS} ms cap, unfinished: " + SetupProgress.unfinished(l, lay, fitNow)
+                                  else "setup closed itself: all three done, bar at 100%, audio settled")
+                break
+            }
         }
         basmala.stop()
         FirstOpenSetup.markDone(context)

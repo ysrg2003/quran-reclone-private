@@ -7,14 +7,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.quranoffline.ReportPdf
+import com.example.quranoffline.LaunchTiming
 import com.example.quranoffline.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/** The setup screen's entrance animation ends at about 1.45 s; the line-fit pass starts after it so the motion stays smooth. */
+private const val SETUP_ANIMATION_MS = 1_600L
 
 enum class AssetMode { STREAM, DOWNLOAD }
 enum class RecitationEngine { ONLINE }
@@ -186,6 +191,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 val r = QuranComLayoutStore.downloadAndInstall(app, loaded.allAyahs, loaded.wordReferenceLayout?.takeIf { !it.source.startsWith("quran.com") }) { SetupProgress.layoutPage(it) }
                 if (r.isFailure) SetupProgress.layout(SetupProgress.Layout.FAILED)
             }
+            LaunchTiming.mark("layout download finished")
             // Initial apply (an installed layout is already loaded at startup, so only react to changes).
             QuranComLayoutStore.revision.collect { rev ->
                 if (rev != seen) { seen = rev; applyLayoutWhenIdle(app) }
@@ -323,6 +329,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                         pronunciationReference = pronunciationDeferred.await(),
                     )
                 }
+                LaunchTiming.mark("assets parsed (text, metadata, layout, pronunciation, timing)")
                 val allAyahs = loaded.allAyahs
                 val parsedMetadata = loaded.metadata
                 val wordReferenceLayout = loaded.wordReferenceLayout
@@ -355,6 +362,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                         downloadedAyahs = assetManager.downloadedAyahCount(visiblePage.firstOrNull()?.surah ?: selectedSurah, totalAyahs),
                     )
                 }
+                LaunchTiming.mark("prepare done (compatibility, 77k-word tracker tables, page build)")
                 SetupProgress.localStep()
                 repository = prepared.repository
                 this@QuranViewModel.pronunciationReference = prepared.pronunciationReference
@@ -365,7 +373,6 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                     ?: page(prepared.allAyahs, prepared.metadata, finalPage)
                 val finalSurah = finalVisible.firstOrNull()?.surah ?: state.value.selectedSurah
                 val finalSurahAyahs = prepared.repository.ayahsForSurah(finalSurah)
-                runCatching { val dm = getApplication<Application>().resources.displayMetrics; LineFitCache.startAtLaunch(getApplication<Application>(), prepared.wordReferenceLayout, dm.density, getApplication<Application>().resources.configuration.fontScale, state.value.correctionSettings.mushafTextScale, dm.widthPixels) }
                 state.value = state.value.copy(
                     ayahs = finalVisible,
                     allAyahs = prepared.allAyahs,
@@ -384,7 +391,23 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                     checkpoint = memorizationProgressStore.read()?.validatedAgainst(prepared.allAyahs),
                     notice = if (mode == AssetMode.STREAM) "نص Word العثماني والتوقيتات محليان؛ صوت الحصري يُجلب عند الحاجة." else "نص Word العثماني والتوقيتات وصوت الحصري مضمّنة داخل إصدار Offline؛ يحتاج التسميع الصوتي للإنترنت فقط.",
                 )
+                LaunchTiming.mark("state ready: local load done")
+                // The setup screen covers all three phases now, so the layout download starts here, while the screen is still up,
+                // and the layout is applied under it: the reader composes once, with the final layout, and never jumps.
                 startLayoutWatch()
+                // The line-fit pass measures every line of all 604 pages. It starts only after the entrance animation has finished,
+                // so the motion is never competing with ~9,000 text measurements, and it reports into the same bar.
+                viewModelScope.launch {
+                    delay(SETUP_ANIMATION_MS)
+                    LaunchTiming.mark("line-fit pass starts")
+                    launch(Dispatchers.IO) {
+                        runCatching {
+                            val app = getApplication<Application>()
+                            val dm = app.resources.displayMetrics
+                            LineFitCache.startAtLaunch(app, prepared.wordReferenceLayout, dm.density, app.resources.configuration.fontScale, state.value.correctionSettings.mushafTextScale, dm.widthPixels)
+                        }
+                    }
+                }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {

@@ -24,29 +24,36 @@ class FirstOpenSetupTest {
         assertFalse(close(11_000, setupDone = false, local = false, localAt = null, started = true, ended = true))
         assertFalse(close(9_000, setupDone = false, started = true, ended = true))
     }
-    @Test fun slowLayoutDownloadContinuesInTheBackgroundAfter10s() {
-        assertFalse(close(9_900, setupDone = false, localAt = 0)); assertTrue(close(10_000, setupDone = false, localAt = 0))
+    @Test fun aBarThatHasNotBeenSeenFullKeepsTheScreenUp() {
+        // 100% is the local load: the screen waits BAR_SETTLE_MS after it so the bar is actually seen full, then goes.
+        assertFalse(close(3_000, localAt = 2_900)); assertTrue(close(3_500, localAt = 2_900))
+    }
+    @Test fun theBarWeighsTheThreePhasesFiftyTwentyFiveTwentyFive() {
+        assertEquals(0f, SetupProgress.fraction(0, 0, Layout.UNKNOWN, 0f), 0f)
+        assertEquals(0.5f, SetupProgress.fraction(5, 0, Layout.UNKNOWN, 0f), 0.001f)
+        assertEquals(0.75f, SetupProgress.fraction(5, 0, Layout.APPLIED, 0f), 0.001f)
+        assertEquals(1f, SetupProgress.fraction(5, 0, Layout.APPLIED, 1f), 0.001f)
+        assertEquals(0.5f + 0.25f * 0.5f, SetupProgress.fraction(5, 302, Layout.DOWNLOADING, 0f), 0.01f)
+        assertTrue(SetupProgress.fraction(5, 604, Layout.DOWNLOADING, 1f) < 1f) // never full before the layout is applied
+    }
+    @Test fun allThreeDecideWhenItIsFinished() {
+        assertFalse(SetupProgress.finished(4, Layout.APPLIED, 1f))
+        assertFalse(SetupProgress.finished(5, Layout.UNKNOWN, 1f))
+        assertFalse(SetupProgress.finished(5, Layout.DOWNLOADING, 1f))
+        assertFalse(SetupProgress.finished(5, Layout.APPLIED, 0.9f))
+        assertTrue(SetupProgress.finished(5, Layout.APPLIED, 1f))
+        assertTrue(SetupProgress.finished(5, Layout.NOT_NEEDED, 1f))
+        assertTrue(SetupProgress.finished(5, Layout.FAILED, 1f))
+    }
+    @Test fun theCapLogNamesWhatWasUnfinished() {
+        assertEquals("local load 3/5, layout download (DOWNLOADING), line-fit pass 40%", SetupProgress.unfinished(3, Layout.DOWNLOADING, 0.4f))
+        assertEquals("nothing", SetupProgress.unfinished(5, Layout.APPLIED, 1f))
     }
     @Test fun hardCapNeedsNoProgressAtAll() {
         // Nothing started, nothing reported, no audio: still closes at the deadline.
-        assertFalse(close(11_900, setupDone = false, local = false, localAt = null)); assertTrue(close(12_000, setupDone = false, local = false, localAt = null))
-        assertEquals(FirstOpenSetup.HARD_MAX_MS, FirstOpenSetup.WATCHDOG_MS)
-        assertTrue(FirstOpenSetup.WATCHDOG_MS <= 12_000L)
-    }
-
-    @Test fun barOnlyMovesWithRealWork() {
-        assertEquals(0f, SetupProgress.fraction(0, 0, Layout.UNKNOWN), 0f)
-        assertEquals(0.6f, SetupProgress.fraction(5, 0, Layout.UNKNOWN), 0.001f)
-        assertEquals(1f, SetupProgress.fraction(5, 0, Layout.NOT_NEEDED), 0.001f)
-        assertEquals(0.6f + 0.19f, SetupProgress.fraction(5, 302, Layout.DOWNLOADING), 0.01f)
-        assertEquals(1f, SetupProgress.fraction(5, 604, Layout.APPLIED), 0.001f)
-        assertTrue(SetupProgress.fraction(5, 604, Layout.DOWNLOADING) < 1f) // not full until the layout is applied
-    }
-    @Test fun finishedMeansLocalDoneAndLayoutResolved() {
-        assertFalse(SetupProgress.finished(4, Layout.NOT_NEEDED))
-        assertFalse(SetupProgress.finished(5, Layout.UNKNOWN))
-        assertFalse(SetupProgress.finished(5, Layout.DOWNLOADING))
-        assertTrue(SetupProgress.finished(5, Layout.APPLIED))
-        assertTrue(SetupProgress.finished(5, Layout.FAILED))
+        assertFalse(close(19_900, setupDone = false, local = false, localAt = null)); assertTrue(close(20_000, setupDone = false, local = false, localAt = null))
+        assertEquals(20_000L, FirstOpenSetup.HARD_MAX_MS)
+        // The watchdog is only the backstop: it must sit behind the screen's own cap, never be the normal closer.
+        assertTrue(FirstOpenSetup.WATCHDOG_MS > FirstOpenSetup.HARD_MAX_MS)
     }
 }

@@ -149,19 +149,34 @@ class MainActivity : ComponentActivity() {
     }
 
     private val setupVisible = androidx.compose.runtime.mutableStateOf(false)
-    private var closeSetup: () -> Unit = {}
+    private var closeSetup: (String) -> Unit = {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // First-open setup screen. The ViewModel is created here, now, so the real loading runs behind the screen (it used to be created lazily
         // by the main screen, which was not shown yet, so nothing ever advanced). The watchdog below is a main-looper timer outside Compose:
         // whatever state the bar, the layout download or the audio is in, the screen closes WATCHDOG_MS after the activity starts.
+        LaunchTiming.mark("onCreate")
         setupVisible.value = FirstOpenSetup.shouldShow(applicationContext)
+        com.example.quranoffline.data.SetupProgress.setupShown = setupVisible.value
         if (setupVisible.value) {
+            com.example.quranoffline.data.SetupProgress.setupActive = true
             val bars = FirstOpenSetup.Bars(window).also { it.apply() }
-            closeSetup = { if (setupVisible.value) { setupVisible.value = false; FirstOpenSetup.markDone(applicationContext); bars.restore() } }
+            closeSetup = { reason ->
+                if (setupVisible.value) {
+                    setupVisible.value = false
+                    com.example.quranoffline.data.SetupProgress.setupActive = false
+                    FirstOpenSetup.markDone(applicationContext)
+                    bars.restore()
+                    LaunchTiming.mark("setup screen closed ($reason)")
+                    LaunchTiming.firstTappableFrameAfter("setup screen closed")
+                }
+            }
             quranViewModel.hashCode()
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ closeSetup() }, FirstOpenSetup.WATCHDOG_MS)
+            LaunchTiming.mark("setup screen shown, ViewModel created (loading starts)")
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ closeSetup("watchdog at ${FirstOpenSetup.WATCHDOG_MS} ms") }, FirstOpenSetup.WATCHDOG_MS)
+        } else {
+            LaunchTiming.mark("no setup screen this launch")
         }
         window.decorView.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
         setContent {
@@ -171,7 +186,7 @@ class MainActivity : ComponentActivity() {
             androidx.compose.runtime.CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalAppearance provides appearance, LocalAppearanceSpec provides appearanceSpec.value, LocalAppearanceEdit provides editAppearance) {
             QuranOfflineTheme {
                 // First open after a fresh install: setup screen with the real progress. The app underneath is not composed until it closes, so its first-run dialogs wait too.
-                if (setupVisible.value) FirstOpenSetupScreen { closeSetup() } else
+                if (setupVisible.value) FirstOpenSetupScreen { closeSetup("bar finished and audio settled") } else
                 QuranOfflineApp(
                     viewModel = quranViewModel,
                     onRequestMicrophone = {

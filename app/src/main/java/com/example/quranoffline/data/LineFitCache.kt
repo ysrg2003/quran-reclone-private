@@ -248,6 +248,7 @@ object LineFitCache {
     }
 
     private suspend fun runPass(app: Context, layout: WordReferenceLayout, widthPx: Int, density: Float, fontScale: Float, textScale: Float): Map<String, Fit> {
+        val restorePriority = runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND) }.isSuccess
         val tm = TextMeasurer(createFontFamilyResolver(app), Density(density, fontScale), LayoutDirection.Rtl)
         val fresh = HashMap<String, Fit>(8192)
         val pages = layout.pages
@@ -269,8 +270,11 @@ object LineFitCache {
             }
             done++
             if (done % 8 == 0) progress.value = done.toFloat() / pages.size
-            kotlinx.coroutines.delay(2) // keep the CPU free for the UI
+            // Under the setup screen there is no UI to protect, only a bar: no sleep there, and the pass runs at background priority
+            // so it cannot make the entrance animation stutter. Everywhere else the 2 ms keeps the CPU free for the reader.
+            kotlinx.coroutines.delay(if (SetupProgress.setupActive) 0L else 2L)
         }
+        if (restorePriority) runCatching { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_DEFAULT) }
         return fresh
     }
 }
