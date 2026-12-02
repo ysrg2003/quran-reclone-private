@@ -35,19 +35,26 @@ import kotlinx.coroutines.withContext
 object FirstOpenSetup {
     private const val PREFS = "quran_first_run"
     private const val DONE = "setup_screen_done"
+    private const val MARKER = "setup_screen_done"
 
-    /** True only on a fresh install that has not shown the screen yet. An app updated from an earlier version never sees it. */
+    /** The "already shown" marker lives in noBackupFilesDir. That directory is excluded from Android auto-backup and from
+     *  device-to-device transfer by the platform, it survives an in-place app update, and clearing data or uninstalling wipes it.
+     *  So the marker answers one question only: has this install shown the screen yet. */
+    private fun marker(context: Context) = java.io.File(context.noBackupFilesDir, MARKER)
+
+    /** True until the screen has closed once on this install. Install times and backed-up preferences no longer decide it: a restored
+     *  backup used to bring back the old flag and hide the screen for good. */
     fun shouldShow(context: Context): Boolean {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(DONE, false)) return false
-        val fresh = runCatching {
-            val i = context.packageManager.getPackageInfo(context.packageName, 0)
-            i.firstInstallTime == i.lastUpdateTime && !prefs.getBoolean("word_pack_prompt_done", false)
-        }.getOrDefault(false)
-        if (!fresh) prefs.edit().putBoolean(DONE, true).apply()
-        return fresh
+        // The old backed-up preference must never influence the decision again, including when a backup restores it.
+        runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(DONE).apply() }
+        return !marker(context).exists()
     }
-    fun markDone(context: Context) { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(DONE, true).apply() }
+
+    /** Called when the screen closes: by finishing its phases or by its hard cap. Either way it does not come back on this install. */
+    fun markDone(context: Context) {
+        runCatching { marker(context).writeText("1") }
+        runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(DONE).apply() }
+    }
 
     /** Status and navigation bars take the screen's own colours (light icons) while it is up; the previous values come back when it closes. */
     class Bars(private val window: android.view.Window) {
