@@ -1,0 +1,174 @@
+name: Emulator screenshots
+
+# Runs the released 1.0.10 APK in an Android emulator and captures real screenshots and a
+# screen recording of the app itself, so evidence does not have to be reconstructed.
+# Workflow only: it never builds the app, never changes code, never touches a release or a tag.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/emulator-screenshots]
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the workflow's branch
+        uses: actions/checkout@v4
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Download the released 1.0.10 APK and verify its hash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p apk
+          gh release download tarteelak-v1.0.10 \
+            --repo "${{ github.repository }}" \
+            --pattern 'Tarteelak-1.0.10.apk' \
+            --dir apk
+          ls -l apk
+          echo "ecebe60bd1479801a862cdedccac93b0c7d5021997b429513a28872d65065046  apk/Tarteelak-1.0.10.apk" | sha256sum -c -
+
+      - name: Install, drive and capture in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: >-
+            -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim
+            -noaudio -camera-back none -camera-front none
+          script: |
+            set -u
+            PKG=com.tarteelak
+            APK=apk/Tarteelak-1.0.10.apk
+            mkdir -p artifacts
+            adb wait-for-device
+            adb shell input keyevent 82 >/dev/null 2>&1 || true
+
+            shot() { adb exec-out screencap -p > "artifacts/$1.png" || echo "screencap failed: $1"; }
+            dump() {
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+              adb pull /sdcard/ui.xml "artifacts/$1.xml" >/dev/null 2>&1 || true
+            }
+
+            # tap_by_text <label>: taps the first node whose text or content description contains label.
+            tap_by_text() {
+              adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || return 1
+              adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 1
+              python3 - "$1" <<'PY'
+            import re, subprocess, sys, xml.etree.ElementTree as ET
+            label = sys.argv[1]
+            try:
+                root = ET.parse('/tmp/ui.xml').getroot()
+            except Exception as exc:
+                print('XML unreadable:', exc); sys.exit(1)
+            for node in root.iter('node'):
+                text = (node.get('text') or '') + ' ' + (node.get('content-desc') or '')
+                if label in text:
+                    nums = re.findall(r'-?\d+', node.get('bounds') or '')
+                    if len(nums) == 4:
+                        x = (int(nums[0]) + int(nums[2])) // 2
+                        y = (int(nums[1]) + int(nums[3])) // 2
+                        subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
+                        print('TAPPED', label, x, y); sys.exit(0)
+            print('NOT FOUND', label); sys.exit(1)
+            PY
+            }
+
+            echo "== install =="
+            adb install -r "$APK" || { echo "INSTALL FAILED"; adb logcat -d > artifacts/logcat.txt; exit 1; }
+            adb shell pm grant $PKG android.permission.RECORD_AUDIO || true
+            adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
+            adb shell settings put global window_animation_scale 0 || true
+            adb shell settings put global transition_animation_scale 0 || true
+            adb shell settings put global animator_duration_scale 0 || true
+
+            echo "== first launch (setup screen, up to 20 s, plus loading) =="
+            adb shell am start -W -n $PKG/com.example.quranoffline.MainActivity || true
+            sleep 10
+            shot 00-first-frame
+            sleep 30
+            shot 01-home
+            dump 01-home
+
+            echo "== open Al-Fatiha in the reader =="
+            tap_by_text "الفاتحة" || tap_by_text "القراءة" || true
+            sleep 8
+            shot 02-reader-fatiha
+            dump 02-reader-fatiha
+
+            echo "== tasmee session, recorded =="
+            adb shell screenrecord --time-limit 40 --bit-rate 6000000 /sdcard/tasmee.mp4 &
+            REC=$!
+            sleep 2
+            tap_by_text "بدء التسميع" || tap_by_text "تسميع" || true
+            sleep 12
+            shot 03-tasmee-running
+            dump 03-tasmee-running
+            sleep 6
+            tap_by_text "إيقاف التسميع" || tap_by_text "إيقاف" || true
+            sleep 5
+            shot 04-tasmee-stopped
+            dump 04-tasmee-stopped
+            wait $REC || true
+            adb pull /sdcard/tasmee.mp4 artifacts/tasmee-start-stop.mp4 || echo "screenrecord missing"
+
+            echo "== ayah menu and tafsir panel =="
+            adb shell input swipe 540 1150 540 1150 900 || true
+            sleep 3
+            shot 05-ayah-menu
+            dump 05-ayah-menu
+            tap_by_text "التفسير" || true
+            sleep 8
+            shot 06-tafsir
+            dump 06-tafsir
+            adb shell input keyevent 4 || true
+            sleep 2
+            adb shell input keyevent 4 || true
+            sleep 2
+
+            echo "== leave the reader, settings and download sizes =="
+            tap_by_text "خروج من ملء الشاشة" || true
+            sleep 4
+            shot 07-after-exit
+            dump 07-after-exit
+            tap_by_text "الإعدادات" || true
+            sleep 4
+            shot 08-settings
+            dump 08-settings
+            tap_by_text "التنزيلات والصوت" || true
+            sleep 4
+            shot 09-downloads
+            dump 09-downloads
+            adb shell input swipe 540 1800 540 700 400 || true
+            sleep 2
+            shot 10-downloads-scrolled
+            dump 10-downloads-scrolled
+
+            echo "== logs =="
+            adb logcat -d > artifacts/logcat.txt || true
+            adb shell dumpsys package $PKG | head -40 > artifacts/package.txt || true
+            ls -l artifacts
+
+      - name: Upload screenshots, video and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tarteelak-1.0.10-emulator-captures
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 30
