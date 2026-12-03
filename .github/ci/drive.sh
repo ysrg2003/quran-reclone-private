@@ -106,8 +106,9 @@ PY
 }
 
 open_reader() {
-  tap "الفاتحة" || tap "القراءة" || true
-  sleep 7
+  # The surah row opens through its own button, not by tapping the title.
+  tap "فتح" || tap "سورة الفاتحة" || tap "الفاتحة" || true
+  sleep 8
 }
 
 start_tasmee() {
