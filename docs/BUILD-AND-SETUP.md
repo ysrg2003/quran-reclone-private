@@ -103,7 +103,7 @@ The Quran text, page layout, pronunciation reference, timing data, metadata and 
 
 ## Derived files kept in the repository
 
-`app/src/main/assets/quran/recognizer_forms.json` (0.95 MB) is generated data that is committed on purpose: it is the exact table the shipped app was built and tested with, and keeping it means a build needs no network.
+`app/src/main/assets/quran/recognizer_forms.json` (0.95 MB) is generated data that is committed on purpose: it is the exact table the shipped app was built and tested with, and keeping it means a build needs no network. Its only job is to let a correct recitation match when Android's `SpeechRecognizer` writes a word the way speech-to-text normally spells it.
 
 - Regenerate: `python3 tools/gen_recognizer_forms.py --write`
 - Compare without touching the file: `python3 tools/gen_recognizer_forms.py --check`
