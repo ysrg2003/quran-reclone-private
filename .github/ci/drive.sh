@@ -401,7 +401,7 @@ else
   # The icon has to be fully on screen, not clipped by the bottom edge: read its bounds
   # and scroll once more if its label is cut.
   for i in 1 2 3; do
-    BOTTOM=$(python3 /tmp/icon_bottom.py)
+    BOTTOM=$(python3 .github/ci/icon_bottom.py)
     log "icon bottom edge at ${BOTTOM:-none}"
     if [ -n "$BOTTOM" ] && [ "$BOTTOM" -lt 2150 ] 2>/dev/null; then break; fi
     adb shell input swipe 540 1600 540 1200 300 || true
