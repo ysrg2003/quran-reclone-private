@@ -439,6 +439,14 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
     dumpxml "24-standin-turn$want"
     texts
   done
+  # The error notice is drawn in the bottom bar, and tasmee hides the bars, so
+  # the error turn alone leaves nothing on screen. Bring the bars back and read
+  # what the app says about the failure.
+  adb shell input tap 540 1200 || true
+  sleep 2
+  shot 24-standin-turn5-bars
+  dumpxml 24-standin-turn5-bars
+  texts
   dumpxml 24-standin-late
   texts
   adb logcat -d > "$ART/logcat-standin.txt" 2>&1 || true
