@@ -132,6 +132,21 @@ echo "== settings =="
 adb shell settings put global package_verifier_enable 0 || true
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $s 0 || true; done
 
+# The reader keeps its bars hidden after the tafsir sheet closes, so the page jump icon is not reachable.
+# A fresh start puts it back to the state the first case uses.
+restart_app() {
+  adb shell am force-stop $PKG >/dev/null 2>&1 || true
+  sleep 2
+  adb shell am start -W -n $PKG/$ACT >/dev/null 2>&1 || true
+  sleep 10
+  gotit
+  local p=0; while [ "$p" -lt 30 ]; do
+    if has_text "تنزيل صوت الكلمات"; then log "prompt up"; tap "لاحقًا" || true; sleep 3
+       has_text "تنزيل صوت الكلمات" || break; fi
+    sleep 4; p=$((p+4))
+  done
+}
+
 adb uninstall $PKG >/dev/null 2>&1 || true
 adb install -r apk/candidate.apk || log "INSTALL FAILED"
 adb shell pm grant $PKG android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
@@ -153,6 +168,7 @@ adb shell input keyevent 4 >/dev/null 2>&1; sleep 3
 
 # 2) missing ayah: page 406 starts at 30:16, which ابن كثير has nothing for
 log "== missing ayah: page 406 + ابن كثير =="
+restart_app
 if goto_page 406; then
   if open_tafsir; then
     tap "كتاب التفسير" || log "book selector not found"
