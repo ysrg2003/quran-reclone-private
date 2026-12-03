@@ -12,6 +12,9 @@ dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sd
 keep() { cp -f /tmp/ui.xml "$ART/ui-$1.xml" 2>/dev/null || true; }
 has_text() { dump && grep -q -- "$1" /tmp/ui.xml 2>/dev/null; }
 
+# Android shows a one-time "Viewing full screen / Got it" hint over the reader; it swallows every tap until dismissed.
+gotit() { if has_text "Got it"; then log "dismissing the full-screen hint"; tap "Got it" || true; sleep 2; fi; }
+
 tap() {
   dump || { log "TAP $1: no ui xml"; return 1; }
   python3 - "$1" <<'PY'
@@ -61,7 +64,7 @@ x=(best[0]+best[2])//2; y2=(best[1]+best[3])//2
 subprocess.run(['adb','shell','input','swipe',str(x),str(y2),str(x),str(y2),'350'],check=False)
 print('OPENED',name,x,y2)
 PY
-      sleep 8; return 0
+      gotit; sleep 8; return 0
     fi
     adb shell input swipe 540 1800 540 600 400 >/dev/null 2>&1
     sleep 2; i=$((i+1))
@@ -72,6 +75,7 @@ PY
 # Jumps to a page through the quick-jump dialog (page number only, digits are ASCII so adb can type them).
 goto_page() {
   local page=$1
+  gotit
   tap "الانتقال السريع" || { log "goto: quick jump icon not found"; keep goto-missing; return 1; }
   sleep 2
   tap "صفحة" || { log "goto: page field not found"; keep goto-field; return 1; }
@@ -89,6 +93,7 @@ goto_page() {
 # Taps an ayah (a single tap selects it), then opens التفسير from the action circle.
 open_tafsir() {
   local ok=1
+  gotit
   adb shell input tap 540 900 >/dev/null 2>&1
   sleep 3
   tap "التفسير" && ok=0
