@@ -601,9 +601,17 @@ sleep 3
 
 # ---------------------------------------------------------------- settings and downloads
 echo "== settings and download sizes =="
-tap "خروج من ملء الشاشة" || adb shell input keyevent 4 || true
-sleep 4
-tap "الإعدادات" || true
+# Land on a known screen first: relaunch the app, then open settings from home.
+# The old path tapped blind after leaving the reader and captured the launcher drawer.
+adb shell am force-stop $PKG || true
+sleep 2
+adb shell am start -n "$PKG/$ACT" >/dev/null 2>&1 || true
+sleep 10
+dumpxml 49-home-before-settings
+nodes 49-home-before-settings
+for label in "الإعدادات" "إعدادات" "الضبط" "المزيد"; do
+  if tap "$label"; then log "SETTINGS opened via $label"; break; fi
+done
 sleep 5
 shot 50-settings
 dumpxml 50-settings
