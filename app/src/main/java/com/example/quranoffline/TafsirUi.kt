@@ -111,7 +111,7 @@ internal fun TafsirPageScreen(state: QuranUiState, onDismiss: () -> Unit) {
                                             "تفسيرها ضمن تفسير الآية السابقة."
                                         com.example.quranoffline.data.TafsirCoverage.coveredByNext[bookId]?.contains(k) == true ->
                                             "تفسيرها ضمن تفسير الآية التالية."
-                                        else -> "لا يوجد تفسير لهذه الآية في هذا الكتاب."
+                                        else -> "لا يوجد تفسير لهذه الآية في هذا الكتاب من الخادم (API)."
                                     }
                                     Text(line, fontSize = 13.sp, color = Color(0xFF8A5A00))
                                 }
