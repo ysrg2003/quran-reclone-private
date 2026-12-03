@@ -1,0 +1,48 @@
+name: tests-1010
+
+# Unit tests on the 1.0.10 tree, with the failing test names printed and the reports kept.
+# Nothing is built or released here.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/tests-1010
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RECLONE_APP_ID: com.tarteelak
+      RECLONE_ID_SUFFIX: ''
+      RECLONE_APP_LABEL_HEX: d8aad8b1d8aad98ad984d9833a20d8a7d982d8b1d8a320d988d8a7d8b1d8aad98220d988d8b1d8aad984
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+      - name: Unit tests
+        run: |
+          set +e
+          gradle --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:testOnlineDebugUnitTest 2>&1 | tail -60
+          echo "GRADLE_EXIT=${PIPESTATUS[0]}"
+          echo "=== failing tests ==="
+          grep -l "<failure" app/build/test-results/testOnlineDebugUnitTest/*.xml 2>/dev/null | while read -r f; do
+            echo "--- $f"
+            grep -o 'testcase name="[^"]*"' "$f" | head -5
+            grep -A3 "<failure" "$f" | head -12
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results-1010
+          path: app/build/test-results/testOnlineDebugUnitTest
+          retention-days: 7
+          if-no-files-found: warn
