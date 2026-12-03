@@ -208,9 +208,11 @@ internal fun WordReferenceLineView(
             }
             val playKey = state.readerCurrentKey
             val playing = androidx.compose.runtime.remember(segments, playKey) { if (playKey == null) emptyList() else segments.filter { it.first == playKey } }
+            // v1.0.12: read the "only spoken" switch during composition so turning it off applies without restarting the reader.
+            val onlySpokenNow = com.example.quranoffline.data.WordDisplayRules.onlySpoken(androidx.compose.ui.platform.LocalContext.current)
             Text(
-                text = withSpaceSpacing(androidx.compose.runtime.remember(line, state.evaluation, state.hidden, revealJudged, state.selectedAyahIndices, state.listening, state.currentAyahIndex, state.readerWordIndex, ayahsByKey, ayahIndexByKey, wordOffsets, selectedKeys, playing) {
-                    val base = annotatedWordReferenceLine(line, state, ayahsByKey, ayahIndexByKey, wordOffsets, textColor, revealJudged)
+                text = withSpaceSpacing(androidx.compose.runtime.remember(line, state.evaluation, state.hidden, revealJudged, state.selectedAyahIndices, state.listening, state.currentAyahIndex, state.readerWordIndex, ayahsByKey, ayahIndexByKey, wordOffsets, selectedKeys, playing, onlySpokenNow) {
+                    val base = annotatedWordReferenceLine(line, state, ayahsByKey, ayahIndexByKey, wordOffsets, textColor, revealJudged, onlySpokenNow)
                     if (selectedKeys.isEmpty() && playing.isEmpty()) base else buildAnnotatedString {
                         append(base)
                         // v25.18: the selection tint used to be painted OVER the green/red word marks (so tasmee on a selection showed no marks). Paint it only where no mark exists.
@@ -271,6 +273,7 @@ private fun annotatedWordReferenceLine(
     wordOffsets: List<Int>,
     revealColor: Color = Color(0xFF123F35),
     revealJudged: Boolean = false,
+    onlySpoken: Boolean = true,
 ): AnnotatedString {
     val shownText = line.displayText()
     if (line.type != "ayah") return AnnotatedString(shownText)
@@ -309,9 +312,13 @@ private fun annotatedWordReferenceLine(
             val status = wordEval?.status
             val color = statusHighlightColor(status)
             if (color != null && inSel) ranges += Triple(start, end, color)
-            val show = if (selKeys != null) false else (!hiddenMode || com.example.quranoffline.data.WordDisplayRules.pageWordVisible(true, status, wordEval?.observed != null))
+            // v1.0.12: with "إظهار الكلمات التي نُطقت فقط" off, every word of the ayah being recited is drawn (nothing hidden there);
+            // the rest of the page keeps hiding as before.
+            val switchShows = com.example.quranoffline.data.WordDisplayRules.pageWordVisible(true, status, wordEval?.observed != null) ||
+                (!onlySpoken && ayahIndex == state.currentAyahIndex)
+            val show = if (selKeys != null) false else (!hiddenMode || switchShows)
             if (show) visible += start to end
-            if (selKeys != null && inSel && !com.example.quranoffline.data.WordDisplayRules.pageWordVisible(true, status, wordEval?.observed != null)) blank += start to end
+            if (selKeys != null && inSel && !switchShows) blank += start to end
         }
         // The ayah is finished when all its words are judged, or the recitation has moved on past it.
         val passed = (state.listening || evaluation != null) && state.currentAyahIndex > ayahIndex

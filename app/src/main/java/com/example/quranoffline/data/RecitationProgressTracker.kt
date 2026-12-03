@@ -397,9 +397,14 @@ class RecitationProgressTracker(
                     ayahIndex = currentAyahIndex,
                     localWordIndex = current,
                     observed = token,
-                    readWholeAyah = shouldReadWholeAyah(maxOf(noteIssue(), consecutiveIssueCount(expectedWords, current, segment, segmentIndex))),
+                    readWholeAyah = shouldReadWholeAyah(noteIssue()),
                     stopProcessingSegment = true,
                 )
+            }
+            isClearJump(segment, segmentIndex) && !settings.correctAyahJumps -> {
+                // v1.0.12: "تصحيح القفز بين الآيات" is off, so a jump is not policed: no red run and no correction.
+                stopProcessingSegment = true
+                null
             }
             isClearJump(segment, segmentIndex) -> {
                 stopProcessingSegment = true
@@ -426,7 +431,7 @@ class RecitationProgressTracker(
                     ayahIndex = currentAyahIndex,
                     localWordIndex = current,
                     observed = token,
-                    readWholeAyah = shouldReadWholeAyah(maxOf(noteIssue(), consecutiveIssueCount(expectedWords, current, segment, segmentIndex))),
+                    readWholeAyah = shouldReadWholeAyah(noteIssue()),
                     stopProcessingSegment = true,
                 )
                 nextWordInAyah = current
@@ -484,35 +489,6 @@ class RecitationProgressTracker(
         val expectedForms = arabicSpellingForms(expectedWords[targetIndex].text, allowSpeechTaMarbutaSubstitution = true) +
             arabicSpellingForms(expectedWords[targetIndex].matchText, allowSpeechTaMarbutaSubstitution = false)
         return expectedForms.any { it.startsWith(observed) && it.length > observed.length }
-    }
-
-    private fun consecutiveIssueCount(
-        expected: List<QuranWord>,
-        startIndex: Int,
-        segment: List<String>,
-        segmentIndex: Int,
-    ): Int {
-        var expectedIndex = startIndex
-        var issueCount = 0
-        var maximum = 0
-        for (token in segment.drop(segmentIndex)) {
-            if (expectedIndex >= expected.size) break
-            if (matchesWord(currentAyahIndex, expectedIndex, token)) {
-                maximum = maxOf(maximum, issueCount)
-                issueCount = 0
-                expectedIndex++
-                continue
-            }
-            val later = ((expectedIndex + 1)..expected.lastIndex).firstOrNull { matchesWord(currentAyahIndex, it, token) }
-            if (later != null) {
-                issueCount += later - expectedIndex
-                expectedIndex = later + 1
-            } else {
-                issueCount++
-                expectedIndex++
-            }
-        }
-        return maxOf(maximum, issueCount)
     }
 
     /**

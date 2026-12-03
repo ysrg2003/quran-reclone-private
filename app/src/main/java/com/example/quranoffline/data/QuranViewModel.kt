@@ -1495,6 +1495,11 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun playCorrection(request: CorrectionRequest) {
+        // v1.0.12: one log line per correction so a capture can prove which words it covers.
+        android.util.Log.i(
+            "TasmeeCorrection",
+            "kind=${request.kind} ayah=${request.ayahIndex} word=${request.localWordIndex} rangeEnd=${request.rangeEndLocalWordIndex} readWholeAyah=${request.readWholeAyah}",
+        )
         val ayah = state.value.allAyahs.getOrNull(request.ayahIndex) ?: return finishCorrectionPlayback()
         if (!timingRepository.isSettled(ayah.surah)) { withTimings(listOf(ayah.surah)) { playCorrection(request) }; return }
         val timings = timingRepository.forAyah(ayah.surah, ayah.ayah)

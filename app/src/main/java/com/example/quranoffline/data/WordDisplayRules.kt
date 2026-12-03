@@ -37,9 +37,16 @@ object WordDisplayRules {
     fun pageWordVisible(hidden: Boolean, status: WordStatus?, revealed: Boolean): Boolean =
         shown(hidden, true, status, revealed, false) == Shown.CORRECT_WORD
 
+    /** v1.0.12: Compose-observable so a change in Settings applies to a tasmee already running, without restarting the reader. */
+    private val onlySpokenState = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+
     fun onlySpoken(context: Context): Boolean =
-        context.applicationContext.getSharedPreferences("quran_display", Context.MODE_PRIVATE).getBoolean("only_spoken_when_hidden", true)
+        onlySpokenState.value ?: context.applicationContext.getSharedPreferences("quran_display", Context.MODE_PRIVATE)
+            .getBoolean("only_spoken_when_hidden", true)
+            .also { onlySpokenState.value = it }
+
     fun setOnlySpoken(context: Context, v: Boolean) {
         context.applicationContext.getSharedPreferences("quran_display", Context.MODE_PRIVATE).edit().putBoolean("only_spoken_when_hidden", v).apply()
+        onlySpokenState.value = v
     }
 }

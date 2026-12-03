@@ -1,0 +1,87 @@
+name: verify-tasmee
+
+# v1.0.12 verification only: builds the branch, installs it with a stand-in recogniser and captures the
+# four tasmee states the owner asked to see (one wrong word, a real skipped ayah, each switch off).
+# Nothing here is released; the APK is built with the debug signing config and never leaves the artifact.
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ci/verify-tasmee
+    paths:
+      - 'app/**'
+      - 'ci/fake-recognizer/**'
+      - '.github/ci/verify-tasmee.sh'
+      - '.github/workflows/verify-tasmee.yml'
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      - name: Build this branch with the shipped application id
+        env:
+          RECLONE_APP_ID: com.tarteelak
+          RECLONE_ID_SUFFIX: ''
+        run: |
+          set -eux
+          gradle -q --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:assembleOnlineDebug
+          cp app/build/outputs/apk/online/debug/app-online-debug.apk branch.apk
+          ls -l branch.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging branch.apk | grep -E "^package|application-label"
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
+
+      - name: Build the stand-in recognition service
+        run: |
+          set -eux
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > ci/fake-recognizer/local.properties
+          gradle -q --no-daemon -p ci/fake-recognizer :app:assembleDebug
+          cp ci/fake-recognizer/app/build/outputs/apk/debug/app-debug.apk fake-recognizer.apk
+          ls -l fake-recognizer.apk
+
+      - name: Install, drive and capture in the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis_playstore
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
+          script: bash .github/ci/verify-tasmee.sh
+
+      - name: Upload stills, logs and the APK that produced them
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tarteelak-1.0.12-tasmee-verification
+          path: |
+            artifacts/**
+            branch.apk
+            fake-recognizer.apk
+          retention-days: 30
+          if-no-files-found: warn

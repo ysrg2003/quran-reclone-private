@@ -45,6 +45,54 @@ public class FakeRecognitionService extends RecognitionService {
         }
     }
 
+    /**
+     * Turns for this capture, set from the harness with
+     * `settings put global ci_tasmee_turns "TEXT|millis;TEXT|millis"` (a line "ERR|code" fails on purpose).
+     * A global setting needs no storage permission and can be changed between takes; when it is absent the
+     * fixed script below is used.
+     */
+    private static final String SCRIPT_SETTING = "ci_tasmee_turns";
+
+    private Turn[] settingScript;
+
+    private String lastScriptValue = null;
+
+    /** A changed setting starts a new take: the turn counter goes back to the first turn. */
+    private void refreshScript() {
+        String value = null;
+        try {
+            value = android.provider.Settings.Global.getString(getContentResolver(), SCRIPT_SETTING);
+        } catch (Exception exc) {
+            Log.i(TAG, "script setting unreadable: " + exc);
+        }
+        if (value == null ? lastScriptValue == null : value.equals(lastScriptValue)) return;
+        lastScriptValue = value;
+        settingScript = parseScript(value);
+        turn = 0;
+        Log.i(TAG, "script from setting: " + (settingScript == null ? "none" : settingScript.length + " turns"));
+    }
+
+    private Turn[] parseScript(String value) {
+        if (value == null || value.trim().isEmpty()) return null;
+        List<Turn> turns = new ArrayList<>();
+        for (String entry : value.split(";")) {
+            String line = entry.trim();
+            if (line.isEmpty()) continue;
+            String[] parts = line.split("\\|");
+            if (parts.length < 2) continue;
+            if (parts[0].trim().equals("ERR")) {
+                int code = SpeechRecognizer.ERROR_NETWORK;
+                try { code = Integer.parseInt(parts[1].trim()); } catch (NumberFormatException ignored) { }
+                turns.add(new Turn("", 0, code));
+            } else {
+                long millis = 5000;
+                try { millis = Long.parseLong(parts[1].trim()); } catch (NumberFormatException ignored) { }
+                turns.add(new Turn(parts[0].trim(), millis, 0));
+            }
+        }
+        return turns.isEmpty() ? null : turns.toArray(new Turn[0]);
+    }
+
     private final Turn[] script = new Turn[]{
             new Turn("\u0628\u0633\u0645 \u0627\u0644\u0644\u0647 \u0627\u0644\u0631\u062d\u0645\u0646 \u0627\u0644\u0631\u062d\u064a\u0645", 9000, 0),
             new Turn("\u0627\u0644\u062d\u0645\u062f \u0644\u0644\u0647 \u0631\u0628 \u0627\u0644\u0639\u0627\u0644\u0645\u064a\u0646", 9000, 0),
@@ -62,6 +110,7 @@ public class FakeRecognitionService extends RecognitionService {
 
     @Override
     protected void onStartListening(Intent recognizerIntent, Callback listener) {
+        refreshScript();
         callback = listener;
         try {
             listener.readyForSpeech(new Bundle());
@@ -70,8 +119,9 @@ public class FakeRecognitionService extends RecognitionService {
             return;
         }
 
-        int index = Math.min(turn, script.length - 1);
-        Turn current = script[index];
+        Turn[] active = settingScript != null ? settingScript : script;
+        int index = Math.min(turn, active.length - 1);
+        Turn current = active[index];
         turn = index + 1;
         Log.i(TAG, "turn=" + turn + " error=" + current.error + " text=" + current.text);
 

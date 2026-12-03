@@ -933,7 +933,8 @@ internal fun AyahBlock(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val appCtx = androidx.compose.ui.platform.LocalContext.current
-    val onlySpoken = remember(appCtx) { com.example.quranoffline.data.WordDisplayRules.onlySpoken(appCtx) }
+    // v1.0.12: live value so the switch applies without restarting the reader.
+    val onlySpoken = com.example.quranoffline.data.WordDisplayRules.onlySpoken(appCtx)
     val openingBasmala = if (ayah.ayah == 1) com.example.quranoffline.data.QuranPresentation.openingBasmalaForSurah(ayah.surah) else null
     Column(
         verticalArrangement = Arrangement.spacedBy(5.dp),
