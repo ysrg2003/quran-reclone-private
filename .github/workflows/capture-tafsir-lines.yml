@@ -72,3 +72,5 @@ jobs:
             apk/*.apk
           retention-days: 30
           if-no-files-found: warn
+
+# trigger: missing-ayah wording now names the server (API)
