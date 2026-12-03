@@ -61,15 +61,23 @@ try:
     root = ET.parse('/tmp/ui.xml').getroot()
 except Exception as exc:
     print('TAP xml unreadable:', exc); sys.exit(1)
+# An exact match beats a substring: "فتح" also appears inside "لفتح" in a
+# heading, and tapping that heading did nothing for three runs.
+exact, contains = [], []
 for node in root.iter('node'):
-    blob = (node.get('text') or '') + ' ' + (node.get('content-desc') or '')
-    if label in blob:
-        nums = re.findall(r'-?\d+', node.get('bounds') or '')
-        if len(nums) == 4:
-            x = (int(nums[0]) + int(nums[2])) // 2
-            y = (int(nums[1]) + int(nums[3])) // 2
-            subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
-            print('TAPPED', label, x, y); sys.exit(0)
+    t = (node.get('text') or '').strip()
+    d = (node.get('content-desc') or '').strip()
+    if t == label or d == label:
+        exact.append(node)
+    elif label in t or label in d:
+        contains.append(node)
+for node in exact + contains:
+    nums = re.findall(r'-?\d+', node.get('bounds') or '')
+    if len(nums) == 4:
+        x = (int(nums[0]) + int(nums[2])) // 2
+        y = (int(nums[1]) + int(nums[3])) // 2
+        subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
+        print('TAPPED', label, x, y, 'exact' if node in exact else 'substring'); sys.exit(0)
 print('NOT FOUND', label)
 seen = []
 for node in root.iter('node'):
