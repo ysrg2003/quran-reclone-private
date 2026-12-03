@@ -1,7 +1,7 @@
 name: Emulator screenshots
 
-# Runs the released 1.0.10 APK in an Android emulator and captures real screenshots and a
-# screen recording of the app itself, so evidence does not have to be reconstructed.
+# Runs the released 1.0.10 APK in an Android emulator and captures real screenshots and one
+# continuous screen recording of the app itself, so the evidence is the app, not a reconstruction.
 # Workflow only: it never builds the app, never changes code, never touches a release or a tag.
 
 on:
@@ -93,75 +93,131 @@ jobs:
             adb install -r "$APK" || { echo "INSTALL FAILED"; adb logcat -d > artifacts/logcat.txt; exit 1; }
             adb shell pm grant $PKG android.permission.RECORD_AUDIO || true
             adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
-            adb shell settings put global window_animation_scale 0 || true
-            adb shell settings put global transition_animation_scale 0 || true
-            adb shell settings put global animator_duration_scale 0 || true
+            for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+              adb shell settings put global $s 0 || true
+            done
 
-            echo "== first launch (setup screen, up to 20 s, plus loading) =="
-            adb shell am start -W -n $PKG/com.example.quranoffline.MainActivity || true
-            sleep 10
-            shot 00-first-frame
-            sleep 30
-            shot 01-home
-            dump 01-home
-
-            echo "== open Al-Fatiha in the reader =="
-            tap_by_text "الفاتحة" || tap_by_text "القراءة" || true
-            sleep 8
-            shot 02-reader-fatiha
-            dump 02-reader-fatiha
-
-            echo "== tasmee session, recorded =="
-            adb shell screenrecord --time-limit 40 --bit-rate 6000000 /sdcard/tasmee.mp4 &
+            echo "== one continuous recording, starting at the app icon =="
+            adb shell input keyevent 3 || true
+            sleep 3
+            shot 00-launcher-app-icon
+            dump 00-launcher-app-icon
+            adb shell screenrecord --time-limit 150 --bit-rate 6000000 --size 720x1560 /sdcard/tour.mp4 &
             REC=$!
             sleep 2
-            tap_by_text "بدء التسميع" || tap_by_text "تسميع" || true
-            sleep 12
-            shot 03-tasmee-running
-            dump 03-tasmee-running
+            tap_by_text "ترتيلك" || adb shell am start -W -n $PKG/com.example.quranoffline.MainActivity || true
+
+            echo "== first launch: setup screen and its one-time line =="
+            sleep 3
+            shot 01-first-launch
+            sleep 4
+            shot 02-setup-line
+            dump 02-setup-line
             sleep 6
+            shot 03-setup-progress
+            sleep 20
+            shot 04-home
+            dump 04-home
+
+            echo "== reader on Al-Fatiha =="
+            tap_by_text "الفاتحة" || tap_by_text "القراءة" || true
+            sleep 8
+            shot 05-reader-fatiha
+            dump 05-reader-fatiha
+
+            echo "== reciter audio playing =="
+            tap_by_text "تشغيل القراءة" || true
+            sleep 5
+            shot 06-reciter-playing
+            dump 06-reciter-playing
+            tap_by_text "إيقاف القراءة" || true
+            sleep 2
+
+            echo "== tasmee session: text hidden =="
+            tap_by_text "بدء التسميع" || tap_by_text "تسميع" || true
+            sleep 6
+            shot 07-tasmee-start-hidden
+            dump 07-tasmee-start-hidden
+            sleep 8
+            shot 08-tasmee-in-progress
+            dump 08-tasmee-in-progress
+
+            echo "== connection dropped mid-session (silent behaviour) =="
+            adb shell svc wifi disable || true
+            adb shell svc data disable || true
+            sleep 8
+            shot 09-tasmee-network-dropped
+            dump 09-tasmee-network-dropped
+            sleep 6
+            shot 10-tasmee-still-running-offline
+            adb shell svc wifi enable || true
+            adb shell svc data enable || true
+            sleep 4
+
+            echo "== stop the tasmee =="
             tap_by_text "إيقاف التسميع" || tap_by_text "إيقاف" || true
             sleep 5
-            shot 04-tasmee-stopped
-            dump 04-tasmee-stopped
+            shot 11-tasmee-stopped
+            dump 11-tasmee-stopped
             wait $REC || true
-            adb pull /sdcard/tasmee.mp4 artifacts/tasmee-start-stop.mp4 || echo "screenrecord missing"
+            adb pull /sdcard/tour.mp4 artifacts/00-tour-from-app-icon.mp4 || echo "screenrecord missing"
 
             echo "== ayah menu and tafsir panel =="
             adb shell input swipe 540 1150 540 1150 900 || true
             sleep 3
-            shot 05-ayah-menu
-            dump 05-ayah-menu
+            shot 12-ayah-menu
+            dump 12-ayah-menu
             tap_by_text "التفسير" || true
-            sleep 8
-            shot 06-tafsir
-            dump 06-tafsir
+            sleep 10
+            shot 13-tafsir-panel
+            dump 13-tafsir-panel
             adb shell input keyevent 4 || true
             sleep 2
             adb shell input keyevent 4 || true
             sleep 2
 
-            echo "== leave the reader, settings and download sizes =="
+            echo "== settings and download sizes =="
             tap_by_text "خروج من ملء الشاشة" || true
             sleep 4
-            shot 07-after-exit
-            dump 07-after-exit
+            shot 14-after-exit
+            dump 14-after-exit
             tap_by_text "الإعدادات" || true
             sleep 4
-            shot 08-settings
-            dump 08-settings
+            shot 15-settings
+            dump 15-settings
             tap_by_text "التنزيلات والصوت" || true
             sleep 4
-            shot 09-downloads
-            dump 09-downloads
+            shot 16-downloads
+            dump 16-downloads
             adb shell input swipe 540 1800 540 700 400 || true
             sleep 2
-            shot 10-downloads-scrolled
-            dump 10-downloads-scrolled
+            shot 17-downloads-scrolled
+            dump 17-downloads-scrolled
 
             echo "== logs =="
             adb logcat -d > artifacts/logcat.txt || true
             adb shell dumpsys package $PKG | head -40 > artifacts/package.txt || true
+            cat > artifacts/captions.txt <<'CAPTIONS'
+            00-launcher-app-icon      The app icon on the emulator home screen, before the recording starts.
+            01-first-launch          The app just after the icon tap.
+            02-setup-line            The first-run setup screen with its one-time line under the progress bar.
+            03-setup-progress        The same screen later, progress further along.
+            04-home                  The main screen after setup finishes.
+            05-reader-fatiha         The full-screen reader on Al-Fatiha, page 1.
+            06-reciter-playing       The reciter audio playing (pause icon shown in the reader bar).
+            07-tasmee-start-hidden   A tasmee session just started: the page text is hidden.
+            08-tasmee-in-progress   The same session a few seconds later.
+            09-tasmee-network-dropped  The session right after the network is cut: no failure, no jump.
+            10-tasmee-still-running-offline  The session still running with no connection.
+            11-tasmee-stopped        After stopping the tasmee: the text is back.
+            12-ayah-menu             The long-press menu on an ayah.
+            13-tafsir-panel          The tafsir panel open under the ayah.
+            14-after-exit            Back on the main screen after leaving the reader.
+            15-settings              The settings layer.
+            16-downloads             The downloads and audio section with the sizes.
+            17-downloads-scrolled    The same section scrolled.
+            00-tour-from-app-icon.mp4  One continuous recording: icon tap, launch, setup, reader, tasmee start, network drop, tasmee stop.
+            CAPTIONS
             ls -l artifacts
 
       - name: Upload screenshots, video and logs
