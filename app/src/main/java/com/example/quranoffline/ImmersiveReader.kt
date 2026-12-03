@@ -133,13 +133,6 @@ internal fun ImmersiveReader(
             val tasmeeRunning = state.listening || state.evaluation != null || state.openingBasmalaActive
             if (tasmeeRunning) {
                 MuqattaatOpeningCard(state, viewModel::startMemorizationFrom, viewModel::startMemorizationAfterOpening)
-                if (state.hidden && state.listening && !state.currentSpokenWord.isNullOrBlank()) {
-                    Text(
-                        state.currentSpokenWord.orEmpty(),
-                        modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = LocalAppearance.current.readerText,
-                    )
-                }
                 androidx.compose.runtime.CompositionLocalProvider(LocalRevealJudgedWhenHidden provides true) {
                 MushafPageSurface(
                     pageAyahs = state.ayahs,
@@ -166,6 +159,9 @@ internal fun ImmersiveReader(
                     onClearSelection = viewModel::clearAyahSelection,
                     fullBleed = true,
                     minHeightDp = (view.height / LocalDensity.current.density).toInt().coerceAtLeast(LocalConfiguration.current.screenHeightDp),
+                    // The word the recogniser last reported belongs inside the page, above the surah band,
+                    // not in a strip above the page frame where it read as a stray line.
+                    currentWord = if (state.hidden && state.listening) state.currentSpokenWord else null,
                 )
                 }
             } else if (LEGACY_PER_AYAH_TASMEE_VIEW && tasmeeView) { // v25.12 (user 30267678): the old per-ayah tasmee interface is gone; the reading interface is the only one

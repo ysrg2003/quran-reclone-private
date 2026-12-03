@@ -6,7 +6,7 @@ set -u
 
 PKG=com.tarteelak
 ACT=com.example.quranoffline.MainActivity
-APK=apk/Tarteelak-1.0.10.apk
+APK=${APK_PATH:-apk/Tarteelak-1.0.11.apk}
 ART=artifacts
 TAKE=audio/tasmee-take.wav
 MODE="${TASMEE_MODE:-live}"
@@ -162,6 +162,14 @@ PY
 # press_at <x> <y>: a genuine long press. A zero-length `input swipe` is
 # delivered as a tap on this image (it only hides the reader bars), so the press
 # is injected as a real DOWN, held, then UP.
+# scroll_top: put the page at its very top so the surah banner is not left
+# clipped under the reciter bar in a capture.
+scroll_top() {
+  for i in 1 2 3; do adb shell input swipe 540 900 540 1950 220 >/dev/null 2>&1 || true; sleep 1; done
+  sleep 1
+  log "page scrolled to top"
+}
+
 press_at() {
   adb shell input motionevent DOWN "$1" "$2" >/dev/null 2>&1 || return 1
   sleep 1.3
@@ -324,6 +332,7 @@ texts
 # ---------------------------------------------------------------- reader
 echo "== reader on Al-Fatiha =="
 open_reader
+scroll_top
 shot 06-reader-fatiha
 dumpxml 06-reader-fatiha
 texts
@@ -486,6 +495,7 @@ adb shell svc wifi disable || true
 adb shell svc data disable || true
 sleep 3
 start_tasmee 30-offline
+scroll_top
 shot 31-offline-silent
 dumpxml 31-offline-silent
 texts
@@ -503,6 +513,7 @@ echo "== tafsir panel under an ayah =="
 # The ayah text carries Quranic diacritics, so labels never match and the ayah
 # text nodes are not clickable: the whole reader page is one long-clickable
 # view. Read the tree, then press inside the second ayah line.
+scroll_top
 dumpxml 40-reader-tree
 nodes 40-reader-tree
 : > "$ART/tafsir-attempt.txt"
