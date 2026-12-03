@@ -565,10 +565,18 @@ echo "== tafsir for a grouped ayah (2:48 on page 7) =="
 # 2:48 is on page 7, but a page fetch of book 16 returns no entry for it: the API
 # groups it with the ayah before. The app asks by_ayah, so this checks at runtime
 # that a grouped member still shows its tafsir instead of an empty row.
-adb shell input tap 540 1200 || true   # bars back after the panel closed
+# Bars are hidden after the panel closed, and the page buttons live in them, so
+# each step makes sure the button is on screen before pressing it.
+for i in 1 2 3 4 5 6; do
+  if ! has_text "الصفحة التالية"; then
+    adb shell input tap 540 1200 || true
+    sleep 2
+  fi
+  if tap "الصفحة التالية"; then log "page step $i"; else log "PAGE STEP $i: button not found"; fi
+  sleep 2
+done
 sleep 3
-for i in 1 2 3 4 5 6; do tap "الصفحة التالية" || true; sleep 2; done
-sleep 3
+if has_text "صفحة 7"; then log "ON PAGE 7"; else log "NOT ON PAGE 7"; fi
 scroll_top
 shot 42-page7
 dumpxml 42-page7
