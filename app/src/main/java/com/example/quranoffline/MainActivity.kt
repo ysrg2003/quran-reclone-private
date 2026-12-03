@@ -1657,7 +1657,6 @@ internal fun MushafPageSurface(
     onClearSelection: () -> Unit = {},
     fullBleed: Boolean = false,
     minHeightDp: Int = 0,
-    currentWord: String? = null,
 ) {
     var horizontalDrag by remember { mutableFloatStateOf(0f) }
     // Build the expensive lookup structures once per page surface. Reusing
@@ -1699,25 +1698,11 @@ internal fun MushafPageSurface(
         Column(
             Modifier
                 .fillMaxWidth()
-                                .then(if (fullBleed) Modifier.padding(horizontal = (READER_EDGE_MARGIN_DP - 2).dp, vertical = (READER_EDGE_MARGIN_DP - if (currentWord.isNullOrBlank()) 0 else 8).dp) else Modifier.padding(18.dp))
+                                .then(if (fullBleed) Modifier.padding(horizontal = (READER_EDGE_MARGIN_DP - 2).dp, vertical = READER_EDGE_MARGIN_DP.dp) else Modifier.padding(18.dp))
                 // v25.39: page frame (double thin border: gold outside, green inside), inside the existing padding. Lines are measured inside it, so fit logic is unchanged. v25.42: also on pages 1-2 (their old border is removed so the frame is not doubled).
                 .then(run { Modifier.border(1.5.dp, Color(0xFFC9A55C), RoundedCornerShape(6.dp)).padding(3.dp).border(1.dp, LocalAppearance.current.primary.copy(alpha = 0.85f), RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 4.dp) }),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // The current spoken word, inside the page frame and above the surah band. It is
-            // small and muted so it never competes with the page text, and the column's top
-            // top padding shrinks by 8dp, so the page keeps its place instead of being pushed down.
-            if (!currentWord.isNullOrBlank()) {
-                Text(
-                    currentWord,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.titleSmall,
-                    lineHeight = 15.sp,
-                    maxLines = 1,
-                    color = LocalAppearance.current.readerText.copy(alpha = 0.55f),
-                )
-            }
             if (!fullBleed) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text("صفحة ${state.currentPage}", color = Color(0xFF76552A), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
                 OutlinedButton(onClick = onOpenReaderActions) { Text("الاستماع") }
