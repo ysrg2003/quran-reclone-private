@@ -227,7 +227,7 @@ for s in window_animation_scale transition_animation_scale animator_duration_sca
 
 # Take 1: the same words in all three builds. Basmala, then three unmatched words where ayah 2's first word is due.
 TAKE_WRONG="بسم الله الرحمن الرحيم|4000;كتاب قلم ورقة|9000"
-for v in 1.0.8 1.0.9 1.0.10; do
+for v in 1.0.10 1.0.11; do
   echo "== wrong word on $v =="
   run_case "$v" "wrong-word-$v" "$TAKE_WRONG" 2
 done
@@ -235,7 +235,7 @@ done
 # Take 2, what a real recogniser adds: a recoverable error (ERROR_NO_MATCH) that restarts the provider segment,
 # the same ayah fed again after that restart, then the wrong words.
 TAKE_REAL="بسم الله الرحمن الرحيم|4000;الحمد لله رب العالمين|6000;ERR|7;الحمد لله رب العالمين|6000;كتاب قلم ورقة|9000"
-for v in 1.0.8 1.0.10; do
+for v in 1.0.10 1.0.11; do
   echo "== restart and repeat on $v =="
   run_case "$v" "restart-$v" "$TAKE_REAL" 5
 done

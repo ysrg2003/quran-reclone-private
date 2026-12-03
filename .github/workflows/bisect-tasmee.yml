@@ -1,6 +1,6 @@
 name: bisect-tasmee
 
-# Bisect only, nothing released: builds tags tarteelak-v1.0.8, v1.0.9 and v1.0.10 with two log lines added
+# Bisect only, nothing released: builds tags tarteelak-v1.0.10 and v1.0.11 with two log lines added
 # (ci/tasmee-logging.py, no behaviour change), then runs the same stand-in recogniser take on each in one
 # emulator and records the still, the words that reached the tracker and the correction each build started.
 
@@ -45,7 +45,7 @@ jobs:
         run: |
           set -eux
           mkdir -p apk
-          for tag in tarteelak-v1.0.8 tarteelak-v1.0.9 tarteelak-v1.0.10; do
+          for tag in tarteelak-v1.0.10 tarteelak-v1.0.11; do
             v=${tag#tarteelak-v}
             rm -rf "build/$v"
             git worktree add --detach "build/$v" "$tag"
@@ -89,7 +89,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: tarteelak-tasmee-bisect
+          name: tarteelak-tasmee-1010-vs-1011
           path: |
             artifacts/**
             apk/*.apk
