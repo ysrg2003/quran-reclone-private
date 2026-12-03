@@ -378,6 +378,9 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   # have permission:android.permission.RECORD_AUDIO"), so the grant is checked
   # and re-applied here, after the install, and its result is logged.
   adb shell pm grant $PKG android.permission.RECORD_AUDIO || log "GRANT FAILED"
+  # RecognitionService checks RECORD_AUDIO inside the service's own process.
+  adb shell pm grant com.tarteelak.fakerecognizer android.permission.RECORD_AUDIO || log "STANDIN GRANT FAILED"
+  adb shell dumpsys package com.tarteelak.fakerecognizer | grep -A1 "android.permission.RECORD_AUDIO" | head -3 | tee -a "$ART/record-audio-state.txt"
   adb shell dumpsys package $PKG | grep -A1 "android.permission.RECORD_AUDIO" | head -4 | tee -a "$ART/record-audio-state.txt"
   adb shell am force-stop $PKG || true
   adb logcat -c || true
