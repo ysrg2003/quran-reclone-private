@@ -242,3 +242,5 @@ done
 
 adb logcat -d > "$ART/logcat-all.txt" 2>&1 || true
 log "done"
+
+# trigger
