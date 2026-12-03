@@ -90,6 +90,24 @@ sys.exit(1)
 PY
 }
 
+# A starved emulator sometimes throws "Pixel Launcher isn't responding" over
+# everything. It is dismissed before each step so it cannot eat a capture.
+dismiss_anr() {
+  local tries=0
+  while [ $tries -lt 3 ]; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 0
+    if grep -q "isn.t responding" /tmp/ui.xml 2>/dev/null; then
+      log "ANR dialog on screen, dismissing"
+      tap "Wait" >/dev/null 2>&1 || true
+      sleep 3
+      tries=$((tries + 1))
+    else
+      return 0
+    fi
+  done
+}
+
 longpress() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || { log "LONGPRESS: no ui xml"; return 1; }
@@ -115,6 +133,7 @@ PY
 
 open_reader() {
   # The surah row opens through its own button, not by tapping the title.
+  dismiss_anr
   tap "فتح" || tap "سورة الفاتحة" || tap "الفاتحة" || true
   sleep 8
 }
@@ -139,6 +158,8 @@ mux() { # mux <video-in> <offset-seconds> <video-out>
 
 # ---------------------------------------------------------------- probe
 echo "== probe: what this image can actually do =="
+sleep 10
+dismiss_anr
 {
   echo "sdk=$(adb shell getprop ro.build.version.sdk | tr -d '\r')"
   echo "fingerprint=$(adb shell getprop ro.build.fingerprint | tr -d '\r')"
@@ -178,7 +199,12 @@ adb shell screenrecord --time-limit 170 --bit-rate 6000000 --size 720x1560 /sdca
 REC=$!
 VIDEO_T0=$(date +%s.%N)
 sleep 2
-tap "ترتيلك" || adb shell am start -W -n $PKG/$ACT || true
+tap "ترتيلك" || true
+sleep 4
+if ! adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*$PKG"; then
+  log "icon tap did not open the app, launching it directly"
+  adb shell am start -W -n $PKG/$ACT || true
+fi
 
 echo "== first launch: setup screen and its one-time line =="
 sleep 4
@@ -194,6 +220,7 @@ dumpxml 04-home
 texts
 
 echo "== dismiss the optional word-pack prompt =="
+dismiss_anr
 tap "لاحقًا" || true
 sleep 3
 shot 05-home-clean
