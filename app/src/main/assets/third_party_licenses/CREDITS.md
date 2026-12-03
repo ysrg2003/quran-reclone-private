@@ -33,7 +33,7 @@ The Quran text follows the Madinah Mushaf data of the King Fahd Glorious Quran P
 Status: the KFGQPC font and the text, layout and pronunciation reference files prepared from KFGQPC Madinah Mushaf data are used unmodified. No written permission from KFGQPC has been obtained.
 
 ## Speech matching forms | صيغ مطابقة النطق
-`app/src/main/assets/quran/recognizer_forms.json` (about 0.95 MB) holds, for each ayah, the words a speech-to-text service writes when that ayah is recited in standard spelling. It is used only to compare what the recognizer heard; the Quran text on screen is never changed by it and these forms are never displayed.
+`app/src/main/assets/quran/recognizer_forms.json` (about 0.95 MB) has one job: to let a correct recitation match when Android's SpeechRecognizer writes a word the way speech-to-text normally spells it (ذلك instead of ذٰلك, يا أيها as two words). The app compares what the recognizer heard with the expected Quran word; this file supplies that ordinary written spelling. It is used only by the recitation matcher, it is never displayed, and it changes nothing else: not the Quran text, not the layout, not the audio.
 
 Where it came from: Quran.com API v4, endpoint `/api/v4/quran/verses/imlaei` (Quran Foundation), diacritics stripped, plus this app's own recognizer rules that join a standalone vocative particle to the word after it. The fetch that produced the committed file was made on 2026-12-02, and `tools/gen_recognizer_forms.py` regenerates it and reproduces every entry. It is Quran Foundation data under the Developer Terms, used inside the app as comparison data, not displayed.
 
