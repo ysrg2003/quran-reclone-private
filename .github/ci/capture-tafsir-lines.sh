@@ -94,16 +94,12 @@ goto_page() {
 open_tafsir() {
   local ok=1
   gotit
-  adb shell input tap 540 900 >/dev/null 2>&1
-  sleep 3
-  tap "التفسير" && ok=0
-  if [ "$ok" -ne 0 ]; then
-    # the circle can sit elsewhere on the page; try a couple of other ayah rows
-    for y in 1200 700 1500; do
-      adb shell input tap 540 "$y" >/dev/null 2>&1; sleep 2
-      if tap "التفسير"; then ok=0; break; fi
-    done
-  fi
+  # the reader selects an ayah on long press (a plain tap only toggles the bars), and the circle opens at the finger
+  for y in 900 1200 1500 700; do
+    adb shell input swipe 540 "$y" 540 "$y" 900 >/dev/null 2>&1
+    sleep 3
+    if tap "التفسير"; then ok=0; break; fi
+  done
   if [ "$ok" -ne 0 ]; then log "tafsir action not found"; keep no-tafsir-action; return 1; fi
   sleep 10
   return 0
