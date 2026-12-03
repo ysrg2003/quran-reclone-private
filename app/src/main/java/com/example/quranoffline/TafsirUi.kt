@@ -82,7 +82,8 @@ internal fun TafsirPageScreen(state: QuranUiState, onDismiss: () -> Unit) {
                             }
                         }
                     }
-                    book.gapNote?.let { Text("ملاحظة: $it", Modifier.padding(top = 4.dp), fontSize = 11.sp, color = Color(0xFFFFE0A3)) }
+                    // Coverage numbers are an internal QA note; a reader must never see them.
+                    if (com.example.quranoffline.BuildConfig.DEBUG) book.gapNote?.let { Text("ملاحظة: $it", Modifier.padding(top = 4.dp), fontSize = 11.sp, color = Color(0xFFFFE0A3)) }
                 }
             }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
