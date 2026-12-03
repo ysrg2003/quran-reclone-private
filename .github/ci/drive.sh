@@ -248,6 +248,17 @@ start_tasmee() {
   fi
 }
 
+wait_live() { # wait_live <seconds>: poll for the stop control, pressing nothing
+  local waited=0
+  while [ "$waited" -lt "$1" ]; do
+    if has_text "إيقاف التسميع"; then log "SESSION LIVE after ${waited}s"; return 0; fi
+    sleep 5
+    waited=$((waited+5))
+  done
+  log "SESSION NOT LIVE after ${1}s"
+  return 1
+}
+
 probe_stats() { # probe_stats <file>: one line of duration, fps, frames, size
   local d f n w h
   d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" 2>/dev/null)
@@ -287,7 +298,7 @@ for m in re.finditer(r'<node[^>]*>', xml):
     if t and t.group(1).strip(): continue
     x1,y1,x2,y2=map(int,b.groups())
     w,h=x2-x1,y2-y1
-    if not (60 <= h <= 120 and 60 <= w <= 120): continue
+    if not (60 <= h <= 200 and 60 <= w <= 200): continue
     out.append(((x1+x2)//2,(y1+y2)//2))
 out.sort(key=lambda p:p[0])
 for x,y in out: print(x,y)
@@ -448,6 +459,7 @@ DURA=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$ART/00-tourA
 echo "== tasmee: live recogniser fed by the virtual microphone =="
 adb logcat -c || true
 start_tasmee 08-tasmee-live
+wait_live 60 || log "TOUR PART B: session still not live, recording anyway"
 shot 09-tasmee-live-start
 dumpxml 09-tasmee-live-start
 texts
@@ -467,6 +479,7 @@ RECB=$!
 VIDEO_B0=$(date +%s.%N)
 sleep 2
 VIDEO_T1=$(date +%s.%N)
+TAKE_T0=$(date +%s.%N)
 if [ -f "$TAKE" ]; then
   paplay --device=vsink "$TAKE" &
   PLAY=$!
@@ -528,7 +541,7 @@ ffmpeg -v error -y -i "$ART/00-tourA-cfr.mp4" -i "$ART/00-tourB-cfr.mp4" \
   && log "concatenated tour $(probe_stats "$ART/00-tour-cfr.mp4")" || log "CONCAT FAILED"
 # Sound only where it belongs: the take starts when the tasmee went live (2 s into
 # part B) and is padded with silence to the end, so the rest of the tour is silent.
-OFFSET=$(python3 -c "print(round($DURA + 2.0, 3))")
+OFFSET=$(python3 -c "print(round($DURA + ($TAKE_T0 - $VIDEO_B0), 3))")
 echo "take starts at ${OFFSET}s into 00-tour-cfr.mp4" >> "$ART/audio-offset.txt"
 mux_take "$ART/00-tour-cfr.mp4" "$OFFSET" "$ART/00-tour.mp4"
 motion_check "$ART/00-tour.mp4"
@@ -605,12 +618,12 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   # the tasmee so the recitation take starts near its beginning.
   # The session has to be live before recording starts: a static tasmee screen
   # gives screenrecord nothing to encode and the file comes out with one frame.
-  for attempt in 1 2 3; do
-    start_tasmee "26-standin-video-scope-$attempt"
-    if has_text "إيقاف التسميع"; then log "SESSION LIVE on attempt $attempt"; break; fi
-    log "session not live on attempt $attempt, retrying"
-    sleep 3
-  done
+  start_tasmee 26-standin-video-scope
+  if ! wait_live 60; then
+    log "retrying the tasmee session once"
+    start_tasmee 26b-standin-video-scope
+    wait_live 60 || log "SESSION STILL NOT LIVE, recording anyway"
+  fi
   adb shell pkill -INT screenrecord 2>/dev/null || true
   sleep 3
   adb shell rm -f /sdcard/standin.mp4 || true
@@ -783,6 +796,7 @@ dumpxml 53-appearance
 nodes 53-appearance
 swatches "$ART/53-appearance.xml" > /tmp/swatches.txt
 i=0
+log "swatch candidates: $(wc -l < /tmp/swatches.txt)"
 while read -r sx sy; do
   [ -z "$sx" ] && continue
   i=$((i+1))
@@ -792,13 +806,19 @@ while read -r sx sy; do
   if has_text "ليلي"; then log "DARK preset selected (swatch $i at $sx,$sy)"; break; fi
 done < /tmp/swatches.txt
 sleep 2
+if has_text "ليلي"; then
+  log "DARK preset is active"
+else
+  log "DARK PRESET NOT SELECTED: no swatch tap changed it"
+fi
 shot 53-appearance-dark
 dumpxml 53-appearance-dark
 texts
-adb shell input keyevent 4 || true
+# A fresh start is the only reliable way back to the reader from a settings sub-page.
+adb shell am force-stop $PKG || true
 sleep 2
-tap "السور" || true
-sleep 3
+adb shell am start -W -n $PKG/$ACT >/dev/null 2>&1 || true
+sleep 8
 shot 54-surahs-dark
 dumpxml 54-surahs-dark
 open_reader
