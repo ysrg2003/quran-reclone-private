@@ -21,6 +21,7 @@ jobs:
       RECLONE_ID_SUFFIX: ''
       RECLONE_APP_LABEL_HEX: d8aad8b1d8aad98ad984d9833a20d8a7d982d8b1d8a320d988d8a7d8b1d8aad98220d988d8b1d8aad984
       RECLONE_CONTENT_URL: https://quran-content.pages.dev
+      RECLONE_CONTENT_KEY: ${{ secrets.RECLONE_CONTENT_KEY }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
