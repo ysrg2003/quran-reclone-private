@@ -66,12 +66,17 @@ class MicOfflineTest {
     }
 
     @Test
-    fun aSessionWithoutNetworkRunsWithoutARecognizerInsteadOfFailing() {
-        // Offline from the first tap: the tasmee starts and hides as usual, there is just nothing to recognise.
-        assertTrue(MicStart.sessionWithoutRecognizer(online = false, failureNoNetwork = false))
-        // A mid-session drop is the same case: the session continues silently instead of restoring the page.
-        assertTrue(MicStart.sessionWithoutRecognizer(online = true, failureNoNetwork = true))
-        // Online with a real failure keeps the old behaviour (the page is restored).
-        assertFalse(MicStart.sessionWithoutRecognizer(online = true, failureNoNetwork = false))
+    fun withoutConnectionNoSessionStartsAndThePageIsUntouched() {
+        // 1.0.12: 1.0.8 behaviour. Offline the microphone does not start at all and the page is left as it is.
+        assertEquals(MicStart.OFFLINE_NOTICE, MicStart.offlineNotice(online = false))
+        assertNull(MicStart.offlineNotice(online = true))
+    }
+
+    @Test
+    fun aLostConnectionEndsTheSessionAndRestoresThePage() {
+        // 1.0.12: 1.0.8 behaviour. A failure, a lost connection included, puts the page back the way it was.
+        val after = MicStart.afterFailure(QuranUiState(listening = true, hidden = true), hiddenBeforeListening = false, message = "x")
+        assertFalse(after.listening)
+        assertFalse(after.hidden)
     }
 }

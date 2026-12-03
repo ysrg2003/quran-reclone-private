@@ -19,7 +19,7 @@ if INPUT_MARK not in s:
     if anchor not in s:
         sys.exit('tracker anchor not found')
     s = s.replace(anchor, anchor +
-                  '        android.util.Log.i("TasmeeInput", "final=${input.isFinal} segmentCompleted=${input.segmentCompleted} ayah=$currentAyahIndex tokens=${tokens.joinToString(\' \')}")\n', 1)
+                  '        android.util.Log.i("TasmeeInput", "final=${input.isFinal} segmentCompleted=${input.segmentCompleted} ayah=$currentAyahIndex tokens=${tokens.joinToString(" ")}")\n', 1)
     tracker.write_text(s, encoding='utf-8')
     print('tracker logging added')
 else:
