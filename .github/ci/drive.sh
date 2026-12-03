@@ -273,6 +273,27 @@ cfr25() { # cfr25 <video-in> <video-out>
 
 # The recitation take under the tasmee clip only: it starts where the tasmee starts and
 # is padded with silence so the audio stream ends with the video stream.
+swatches() { # swatches <xml>: centres of the colour-preset circles, left to right
+  python3 - "$1" <<'PY'
+import re,sys
+xml=open(sys.argv[1],encoding='utf-8',errors='replace').read()
+out=[]
+for m in re.finditer(r'<node[^>]*>', xml):
+    n=m.group(0)
+    if 'clickable="true"' not in n: continue
+    t=re.search(r'text="([^"]*)"',n)
+    b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+    if not b: continue
+    if t and t.group(1).strip(): continue
+    x1,y1,x2,y2=map(int,b.groups())
+    w,h=x2-x1,y2-y1
+    if not (60 <= h <= 120 and 60 <= w <= 120): continue
+    out.append(((x1+x2)//2,(y1+y2)//2))
+out.sort(key=lambda p:p[0])
+for x,y in out: print(x,y)
+PY
+}
+
 mux_take() { # mux_take <video-in> <offset-seconds> <video-out>
   if [ -s "$1" ] && [ -f "$TAKE" ]; then
     local dur
@@ -720,6 +741,40 @@ adb shell input swipe 540 1800 540 900 400 || true
 sleep 3
 shot 52-downloads-scrolled
 dumpxml 52-downloads-scrolled
+texts
+
+# ---------------------------------------------------------------- dark theme
+echo "== dark theme =="
+tap "المظهر والخط" || true
+sleep 4
+shot 53-appearance
+dumpxml 53-appearance
+nodes 53-appearance
+swatches "$ART/53-appearance.xml" > /tmp/swatches.txt
+i=0
+while read -r sx sy; do
+  [ -z "$sx" ] && continue
+  i=$((i+1))
+  adb shell input tap "$sx" "$sy" || true
+  sleep 2
+  dumpxml "53-appearance-$i"
+  if has_text "ليلي"; then log "DARK preset selected (swatch $i at $sx,$sy)"; break; fi
+done < /tmp/swatches.txt
+sleep 2
+shot 53-appearance-dark
+dumpxml 53-appearance-dark
+texts
+adb shell input keyevent 4 || true
+sleep 2
+tap "السور" || true
+sleep 3
+shot 54-surahs-dark
+dumpxml 54-surahs-dark
+open_reader
+sleep 3
+scroll_top
+shot 55-reader-dark
+dumpxml 55-reader-dark
 texts
 
 # ---------------------------------------------------------------- closeout
