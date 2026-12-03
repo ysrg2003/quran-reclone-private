@@ -159,6 +159,33 @@ print('NOT FOUND', label); sys.exit(1)
 PY
 }
 
+# press_at <x> <y>: a genuine long press. A zero-length `input swipe` is
+# delivered as a tap on this image (it only hides the reader bars), so the press
+# is injected as a real DOWN, held, then UP.
+press_at() {
+  adb shell input motionevent DOWN "$1" "$2" >/dev/null 2>&1 || return 1
+  sleep 1.3
+  adb shell input motionevent UP "$1" "$2" >/dev/null 2>&1 || return 1
+  log "pressed $1,$2"
+}
+
+# nodes <name>: list every node that accepts a press, with its bounds, so a
+# gesture target is read from the tree instead of guessed.
+nodes() {
+  python3 - "$ART/$1.xml" <<'PYNODES'
+import sys, xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except Exception as exc:
+    print('nodes: unreadable', exc); raise SystemExit(0)
+for n in root.iter('node'):
+    if n.get('clickable') == 'true' or n.get('long-clickable') == 'true':
+        print('NODE %s clk=%s lclk=%s %s text=%r desc=%r' % (
+            (n.get('class') or '').split('.')[-1], n.get('clickable'), n.get('long-clickable'),
+            n.get('bounds'), (n.get('text') or '')[:30], (n.get('content-desc') or '')[:30]))
+PYNODES
+}
+
 longpress() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || { log "LONGPRESS: no ui xml"; return 1; }
@@ -380,8 +407,12 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   adb shell pm grant $PKG android.permission.RECORD_AUDIO || log "GRANT FAILED"
   # RecognitionService checks RECORD_AUDIO inside the service's own process.
   adb shell pm grant com.tarteelak.fakerecognizer android.permission.RECORD_AUDIO || log "STANDIN GRANT FAILED"
+  # The check also consults the app-op, so both are set explicitly and read back.
+  adb shell appops set $PKG RECORD_AUDIO allow || log "APPOP FAILED app"
+  adb shell appops set com.tarteelak.fakerecognizer RECORD_AUDIO allow || log "APPOP FAILED standin"
   adb shell dumpsys package com.tarteelak.fakerecognizer | grep -A1 "android.permission.RECORD_AUDIO" | head -3 | tee -a "$ART/record-audio-state.txt"
-  adb shell dumpsys package $PKG | grep -A1 "android.permission.RECORD_AUDIO" | head -4 | tee -a "$ART/record-audio-state.txt"
+  adb shell dumpsys package $PKG | grep -A1 "RECORD_AUDIO:" | head -4 | tee -a "$ART/record-audio-state.txt"
+  { echo "appop app: $(adb shell appops get $PKG RECORD_AUDIO | tr -d '\r')"; echo "appop standin: $(adb shell appops get com.tarteelak.fakerecognizer RECORD_AUDIO | tr -d '\r')"; } | tee -a "$ART/record-audio-state.txt"
   adb shell am force-stop $PKG || true
   adb logcat -c || true
   adb shell screenrecord --time-limit 120 --bit-rate 6000000 --size 720x1560 /sdcard/standin.mp4 &
@@ -441,14 +472,35 @@ sleep 5
 
 # ---------------------------------------------------------------- tafsir
 echo "== tafsir panel under an ayah =="
-# The ayah text carries Quranic diacritics, so it is pressed by position on the
-# first ayah line instead of by label.
-adb shell input swipe 540 700 540 700 900 || true
+# The ayah text carries Quranic diacritics, so labels never match and the ayah
+# text nodes are not clickable: the whole reader page is one long-clickable
+# view. Read the tree, then press inside the second ayah line.
+dumpxml 40-reader-tree
+nodes 40-reader-tree
+: > "$ART/tafsir-attempt.txt"
+press_at 540 900
 sleep 3
 shot 40-ayah-menu
 dumpxml 40-ayah-menu
-texts
-tap "التفسير" || true
+nodes 40-ayah-menu
+if tap "التفسير"; then
+  log "TAFSIR opened from the long-press circle"
+  echo "long press at 540,900 -> circle -> التفسير" >> "$ART/tafsir-attempt.txt"
+else
+  log "no circle after the long press; trying a single tap on the same line"
+  adb shell input tap 540 900 || true
+  sleep 4
+  shot 40b-ayah-tap
+  dumpxml 40b-ayah-tap
+  nodes 40b-ayah-tap
+  if tap "التفسير"; then
+    log "TAFSIR opened from a single tap"
+    echo "single tap at 540,900 -> circle -> التفسير" >> "$ART/tafsir-attempt.txt"
+  else
+    log "neither gesture opened the panel"
+    echo "long press and single tap at 540,900 both failed to open a circle" >> "$ART/tafsir-attempt.txt"
+  fi
+fi
 sleep 8
 shot 41-tafsir-panel
 dumpxml 41-tafsir-panel

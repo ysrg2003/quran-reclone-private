@@ -5,6 +5,14 @@
          service itself has to hold it, not only the app being tested. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Package visibility. Without this the platform blocks the stand-in from
+         resolving the app that is calling it ("AppsFilter: interaction ...
+         BLOCKED"), the RECORD_AUDIO check in RecognitionService fails and
+         SpeechRecognizer hands the app error 9 (insufficient permissions). -->
+    <queries>
+        <package android:name="com.tarteelak" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:label="Stand-in recognition service">
