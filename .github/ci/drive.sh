@@ -108,6 +108,18 @@ dismiss_anr() {
   done
 }
 
+# Android's own full-screen tooltip ("Viewing full screen ... Got it") covers
+# the reader the first time immersive mode is entered.
+dismiss_tooltip() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 0
+  if grep -q "Got it" /tmp/ui.xml 2>/dev/null; then
+    log "full-screen tooltip on screen, dismissing"
+    tap "Got it" || true
+    sleep 2
+  fi
+}
+
 longpress() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || { log "LONGPRESS: no ui xml"; return 1; }
@@ -135,10 +147,13 @@ open_reader() {
   # The surah row opens through its own button, not by tapping the title.
   dismiss_anr
   tap "فتح" || tap "سورة الفاتحة" || tap "الفاتحة" || true
-  sleep 8
+  sleep 6
+  dismiss_tooltip
+  sleep 3
 }
 
 start_tasmee() {
+  dismiss_tooltip
   tap "بدء التسميع" || true
   sleep 4
   dumpxml "$1-scope"
