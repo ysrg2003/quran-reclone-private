@@ -339,6 +339,8 @@ log "recogniser mode=$MODE"
 
 # ---------------------------------------------------------------- video starts at the icon
 echo "== one continuous recording, starting at the app icon =="
+# Taps must be visible in the delivered video.
+adb shell settings put system show_touches 1 || true
 adb shell input keyevent 3 || true
 sleep 2
 # The app was just installed, so open the drawer and start from its icon.
@@ -395,6 +397,21 @@ shot 07-reciter-playing
 dumpxml 07-reciter-playing
 tap "إيقاف القراءة" || true
 sleep 3
+
+echo "== reading on, past more than one ayah =="
+for i in 1 2 3 4; do
+  adb shell input swipe 540 1750 540 900 500 || true
+  sleep 3
+done
+sleep 3
+shot 07b-reader-second-ayah
+dumpxml 07b-reader-second-ayah
+for i in 1 2 3 4; do
+  adb shell input swipe 540 900 540 1750 500 || true
+  sleep 2
+done
+scroll_top
+sleep 2
 
 # ---------------------------------------------------------------- tasmee, live recogniser
 echo "== tasmee: live recogniser fed by the virtual microphone =="
@@ -466,7 +483,12 @@ MF=$(ffprobe -v error -select_streams v:0 -read_intervals "${M0}%${M1}" -show_en
 MD=$(python3 -c "print(round($M1 - $M0, 3))")
 python3 -c "print('animated window %.2fs, %d frames, %.1f fps' % ($MD, $MF, ($MF/$MD if $MD else 0)))" | tee -a "$ART/video-stats.txt"
 # The full tour ships silent: a 24 s recitation under a two-minute tour is a broken file.
-cfr25 "$ART/00-tour-raw.mp4" "$ART/00-tour.mp4"
+cfr25 "$ART/00-tour-raw.mp4" "$ART/00-tour-cfr.mp4"
+# Sound only where it belongs: the take starts at the tasmee and is padded with
+# silence to the end of the clip, so the rest of the tour stays silent.
+OFFSET=$(python3 -c "print(round($VIDEO_T1 - $VIDEO_T0, 3))")
+echo "take starts at ${OFFSET}s into 00-tour-cfr.mp4" >> "$ART/audio-offset.txt"
+mux_take "$ART/00-tour-cfr.mp4" "$OFFSET" "$ART/00-tour.mp4"
 motion_check "$ART/00-tour.mp4"
 
 # ---------------------------------------------------------------- stand-in recogniser

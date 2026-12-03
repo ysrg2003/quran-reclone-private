@@ -46,13 +46,13 @@ public class FakeRecognitionService extends RecognitionService {
     }
 
     private final Turn[] script = new Turn[]{
-            new Turn("\u0628\u0633\u0645 \u0627\u0644\u0644\u0647 \u0627\u0644\u0631\u062d\u0645\u0646 \u0627\u0644\u0631\u062d\u064a\u0645", 5200, 0),
-            new Turn("\u0627\u0644\u062d\u0645\u062f \u0644\u0644\u0647 \u0631\u0628 \u0627\u0644\u0639\u0627\u0644\u0645\u064a\u0646", 6300, 0),
+            new Turn("\u0628\u0633\u0645 \u0627\u0644\u0644\u0647 \u0627\u0644\u0631\u062d\u0645\u0646 \u0627\u0644\u0631\u062d\u064a\u0645", 9000, 0),
+            new Turn("\u0627\u0644\u062d\u0645\u062f \u0644\u0644\u0647 \u0631\u0628 \u0627\u0644\u0639\u0627\u0644\u0645\u064a\u0646", 9000, 0),
             // One wrong word where the first word of ayah 3 is expected, so the app
             // shows a single red word with the cursor waiting on it. The earlier
             // whole-ayah jump marked both words of ayah 3 missing at once.
-            new Turn("\u0643\u062a\u0627\u0628", 4700, 0),
-            new Turn("\u0627\u0644\u0631\u062d\u0645\u0646 \u0627\u0644\u0631\u062d\u064a\u0645", 4600, 0),
+            new Turn("\u0643\u062a\u0627\u0628", 14000, 0),
+            new Turn("\u0627\u0644\u0631\u062d\u0645\u0646 \u0627\u0644\u0631\u062d\u064a\u0645", 9000, 0),
             new Turn("", 0, SpeechRecognizer.ERROR_NETWORK),
     };
 
