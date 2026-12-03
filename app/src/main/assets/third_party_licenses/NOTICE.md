@@ -11,4 +11,4 @@ This app is free. It is not affiliated with or endorsed by Quran Foundation, KFG
 - Speech matching forms (`recognizer_forms.json`) come from the Quran.com API v4 `text_imlaei` text, stripped and joined by this project. They are used for comparison only and are never displayed.
 - The app bundles no audio file. Reminders use the system notification sound.
 
-Contact for rights holders who want a credit corrected or content removed: see the app's store page.
+Contact for rights holders who want a credit corrected or content removed: https://tarteelak-site.vercel.app/ , or open an issue at https://github.com/ysrg2003/tarteelak .

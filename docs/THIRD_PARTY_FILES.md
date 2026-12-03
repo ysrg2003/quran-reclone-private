@@ -22,7 +22,7 @@ not the content files listed below.
 | `app/src/main/assets/quran/pronunciation_reference.json` (15.3 MB) | Per-word pronunciation and spelling reference used when checking a recitation. | Derived by this project from the same KFGQPC Madinah Mushaf text | Same as above. | **No written permission from KFGQPC.** |
 | `app/src/main/assets/quran/audio_timing/Husary_Murattal.json` (6.1 MB) | Word timing windows for Mahmoud Khalil Al-Husary's ayah-by-ayah Murattal recording, used to play a one-word correction clip. | Quranic Universal Library (QUL), `https://qul.tarteel.ai/resources/recitation/112`, recitation id 20, segments endpoint `https://qul.tarteel.ai/api/v1/audio/ayah_segments/20`. The matching audio is served from `https://audio-cdn.tarteel.ai/quran/husary`. These fields are recorded inside the file. | QUL and Tarteel publish this as an open resource for Quran apps. It is not Quran Foundation content and is not covered by the Quran Foundation Developer Terms. Rights in the recording belong to the reciter and the publisher. We do not rehost the audio; it is streamed or downloaded from their host. | **No written permission from QUL or Tarteel.** If either asks for the file to be removed, delete it; correction then falls back to the API rows. |
 | `app/src/main/assets/quran/quran-meta-data.xml` (77 KB) | Surah, juz and page structure metadata. | Tanzil, `https://tanzil.net` | The file says: `copyright="(C) 2008-2009 Tanzil.info" license="cc-by"`. Creative Commons Attribution 3.0; full text in `app/src/main/assets/third_party_licenses/LICENSE-CC-BY-3.0.txt`. Attribution is given in CREDITS.md. | Not needed: the CC BY 3.0 licence covers this use with attribution, which we give. |
-| `app/src/main/assets/quran/recognizer_forms.json` (0.95 MB) | For each ayah, the words a speech-to-text service writes when that ayah is recited in standard spelling. Comparison only; never displayed, and the Quran text on screen is never changed by it. | Quran.com API v4, `/api/v4/quran/verses/imlaei` (Quran Foundation), diacritics stripped, plus this app's own recognizer rules. Regenerate with `tools/gen_recognizer_forms.py`; the fetch that produced the committed file was made on 2026-12-02. | Quran Foundation content under the Quran Foundation Developer Terms (`https://api-docs.quran.foundation/legal/developer-terms/`). The file states its own source in its `source` field. | **No separate written permission.** Used as comparison data inside the app, never displayed. |
+| `app/src/main/assets/quran/recognizer_forms.json` (0.95 MB) | For each ayah, the words a speech-to-text service writes when that ayah is recited in standard spelling. Comparison only; never displayed, and the Quran text on screen is never changed by it. | Quran.com API v4, `/api/v4/quran/verses/imlaei` (Quran Foundation), diacritics stripped, plus this app's own recognizer rules. Regenerate with `tools/gen_recognizer_forms.py`; the fetch that produced the committed file was made on 2026-12-02, and the build does not regenerate it. Provenance and the open question are in the section below. | Quran Foundation content under the Quran Foundation Developer Terms (`https://api-docs.quran.foundation/legal/developer-terms/`). The file states its own source in its `source` field. | **No separate written permission.** Used as comparison data inside the app, never displayed. |
 | `app/src/main/assets/measured_sizes.json` (32 KB) | Measured download sizes per surah, used to show real sizes before a download. | Measured by this project from HTTP responses of the Quran Foundation audio and tafsir hosts. Numbers only, no content. | Ours. | n/a |
 | Libraries listed in `app/src/main/assets/third_party_licenses/CREDITS.md` | AndroidX, Compose, Kotlin, Okio and others, packaged in the app. | Their own published artifacts | Apache License 2.0; full text in `LICENSE-APACHE-2.0.txt`. Checked from the libraries' own POM metadata on 2026-12-01. | Not needed: Apache 2.0 covers this with the notice we ship. |
 
@@ -73,3 +73,36 @@ carried "same terms as the KFGQPC text". That is wrong: the file states its own
 source as Quran.com API v4 `text_imlaei`, and its entries reproduce from that
 endpoint (see `tools/gen_recognizer_forms.py`). Item 15 in that file is
 corrected in place, with the old wording noted there.
+
+## `recognizer_forms.json`: provenance and open question
+
+Added 2026-12-03. The file itself is unchanged.
+
+- **What it is.** A derived comparison table, one entry per ayah: the words a
+  speech-to-text service writes when that ayah is recited in standard
+  spelling. The app compares what the recognizer heard against these forms. It
+  is never displayed, and it never changes the Quran text on screen.
+- **How it was produced.** `tools/gen_recognizer_forms.py` fetches
+  `https://api.quran.com/api/v4/quran/verses/imlaei` (Quran Foundation), strips
+  diacritics, tatweel and waqf marks, applies this project's rule that joins a
+  standalone vocative or attention particle to the word after it, and drops any
+  ayah whose token count cannot be brought to the app's own word count. The
+  fetch behind the committed file was made on 2026-12-02. `--check` reproduces
+  6,226 of its 6,226 entries and would add 37:130, 60:1 and 71:2; `--write`
+  rewrites the asset.
+- **Terms.** The source text is Quran Foundation content under the Quran
+  Foundation Developer Terms
+  (`https://api-docs.quran.foundation/legal/developer-terms/`). The file states
+  its own source in its `source` field. We hold no separate written permission.
+- **Open question.** The Terms treat including Quran Foundation content in a
+  public source-code repository as redistribution. Whether a derived comparison
+  table of this kind may stay in the public repository is what we asked Quran
+  Foundation in https://github.com/quran/qf-api-docs/issues/294 . The file
+  stays as it is until they answer.
+- **Where else it appears.** It is committed, so it is in earlier commits as
+  well as the current tree, and it ships inside the released APKs (1.0.11 and
+  earlier) at `assets/quran/recognizer_forms.json`. It is kept in the repository
+  on purpose: it is the exact table the shipped app was built and tested with,
+  and keeping it means a build needs no network. The build does not regenerate
+  it, and a build without it still works (`data/QuranRepository.kt`,
+  `withRecognizerForms`, keeps its previous behaviour).
