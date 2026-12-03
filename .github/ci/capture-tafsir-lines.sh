@@ -72,10 +72,19 @@ PY
   log "surah $name not found"; return 1
 }
 
+# The reader hides its bars in full screen; a plain tap on the page brings them back.
+show_bars() {
+  has_text "الانتقال السريع" && return 0
+  adb shell input swipe 540 1200 540 1200 350 >/dev/null 2>&1
+  sleep 2
+  has_text "الانتقال السريع"
+}
+
 # Jumps to a page through the quick-jump dialog (page number only, digits are ASCII so adb can type them).
 goto_page() {
   local page=$1
   gotit
+  show_bars || log "goto: bars still hidden"
   tap "الانتقال السريع" || { log "goto: quick jump icon not found"; keep goto-missing; return 1; }
   sleep 2
   tap "صفحة" || { log "goto: page field not found"; keep goto-field; return 1; }
@@ -105,9 +114,11 @@ open_tafsir() {
   return 0
 }
 
-# Scrolls the tafsir list until the wanted line is on screen, then takes the still.
+# Takes a still at the top of the tafsir list (where the first ayah's text is), then scrolls until the wanted line shows.
 shot_when_visible() {
   local needle=$1 name=$2 i=0
+  for _ in 1 2 3 4 5 6; do adb shell input swipe 540 700 540 1700 300 >/dev/null 2>&1; sleep 1; done
+  shot "$name-top"
   while [ "$i" -lt 30 ]; do
     if has_text "$needle"; then shot "$name"; return 0; fi
     adb shell input swipe 540 1700 540 700 300 >/dev/null 2>&1
