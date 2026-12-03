@@ -38,7 +38,7 @@ Status: the KFGQPC font and the text, layout and pronunciation reference files p
 Where it came from: Quran.com API v4, endpoint `/api/v4/quran/verses/imlaei` (Quran Foundation), diacritics stripped, plus this app's own recognizer rules that join a standalone vocative particle to the word after it. The fetch that produced the committed file was made on 2026-12-02, and `tools/gen_recognizer_forms.py` regenerates it and reproduces every entry. It is Quran Foundation data under the Developer Terms, used inside the app as comparison data, not displayed.
 
 ## Metadata | بيانات التنظيم
-Surah, juz and page structure data from Tanzil (https://tanzil.net), Creative Commons Attribution 3.0 (full text: LICENSE-CC-BY-3.0.txt).
+Surah, juz and page structure data from the Tanzil Project: source https://tanzil.net , terms of use https://tanzil.net/download , Creative Commons Attribution 3.0 (full text: LICENSE-CC-BY-3.0.txt). The file is used verbatim and unmodified.
 
 ## Speech recognition | التعرف على التلاوة
 Voice recitation uses the Android system speech recognizer (SpeechRecognizer). The installed speech service provider processes the audio and may need Internet. No speech model is bundled in this app.
