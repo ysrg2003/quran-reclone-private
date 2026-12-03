@@ -374,6 +374,11 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   adb install -r fake-recognizer.apk || log "FAKE RECOGNIZER INSTALL FAILED"
   adb shell settings put secure voice_recognition_service com.tarteelak.fakerecognizer/.FakeRecognitionService
   log "voice_recognition_service=$(adb shell settings get secure voice_recognition_service | tr -d '\r')"
+  # RecognitionService refuses a caller without RECORD_AUDIO ("caller doesn't
+  # have permission:android.permission.RECORD_AUDIO"), so the grant is checked
+  # and re-applied here, after the install, and its result is logged.
+  adb shell pm grant $PKG android.permission.RECORD_AUDIO || log "GRANT FAILED"
+  adb shell dumpsys package $PKG | grep -A1 "android.permission.RECORD_AUDIO" | head -4 | tee -a "$ART/record-audio-state.txt"
   adb shell am force-stop $PKG || true
   adb logcat -c || true
   adb shell screenrecord --time-limit 120 --bit-rate 6000000 --size 720x1560 /sdcard/standin.mp4 &
@@ -433,7 +438,9 @@ sleep 5
 
 # ---------------------------------------------------------------- tafsir
 echo "== tafsir panel under an ayah =="
-longpress "بِسْمِ" || longpress "بسم" || true
+# The ayah text carries Quranic diacritics, so it is pressed by position on the
+# first ayah line instead of by label.
+adb shell input swipe 540 700 540 700 900 || true
 sleep 3
 shot 40-ayah-menu
 dumpxml 40-ayah-menu
@@ -448,8 +455,8 @@ sleep 3
 
 # ---------------------------------------------------------------- settings and downloads
 echo "== settings and download sizes =="
-adb shell input keyevent 4 || true
-sleep 3
+tap "خروج من ملء الشاشة" || adb shell input keyevent 4 || true
+sleep 4
 tap "الإعدادات" || true
 sleep 5
 shot 50-settings
