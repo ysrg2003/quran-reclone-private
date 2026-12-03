@@ -9,6 +9,7 @@ mkdir -p "$ART"
 log() { echo "[tafsir] $*"; }
 shot() { adb exec-out screencap -p > "$ART/$1.png" 2>/dev/null && log "shot $1 ($(stat -c%s "$ART/$1.png" 2>/dev/null || echo 0) bytes)" || log "SHOT FAILED $1"; }
 dump() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1; }
+keep() { cp -f /tmp/ui.xml "$ART/ui-$1.xml" 2>/dev/null || true; }
 has_text() { dump && grep -q -- "$1" /tmp/ui.xml 2>/dev/null; }
 
 tap() {
@@ -49,7 +50,6 @@ for node in root.iter('node'):
 if row is None: print('NO ROW'); sys.exit(1)
 n=[int(x) for x in re.findall(r'-?\d+', row.get('bounds'))]
 y=(n[1]+n[3])//2
-# the فتح button sits on the same row, left of the title in RTL
 best=None
 for node in root.iter('node'):
     t=(node.get('text') or '').strip()
@@ -69,12 +69,51 @@ PY
   log "surah $name not found"; return 1
 }
 
-open_tafsir() {
-  # long-press the first ayah, then take التفسير from the action circle
-  adb shell input swipe 540 700 540 700 900 >/dev/null 2>&1
-  sleep 3
-  tap "التفسير" || { log "tafsir action not found, dumping"; dump; return 1; }
+# Jumps to a page through the quick-jump dialog (page number only, digits are ASCII so adb can type them).
+goto_page() {
+  local page=$1
+  tap "الانتقال السريع" || { log "goto: quick jump icon not found"; keep goto-missing; return 1; }
+  sleep 2
+  tap "صفحة" || { log "goto: page field not found"; keep goto-field; return 1; }
+  sleep 1
+  adb shell input keyevent 123 >/dev/null 2>&1
+  for _ in 1 2 3 4; do adb shell input keyevent 67 >/dev/null 2>&1; done
+  adb shell input text "$page" >/dev/null 2>&1
+  sleep 1
+  adb shell input keyevent 4 >/dev/null 2>&1
+  sleep 1
+  tap "اذهب" || { log "goto: confirm not found"; keep goto-confirm; return 1; }
   sleep 6
+}
+
+# Taps an ayah (a single tap selects it), then opens التفسير from the action circle.
+open_tafsir() {
+  local ok=1
+  adb shell input tap 540 900 >/dev/null 2>&1
+  sleep 3
+  tap "التفسير" && ok=0
+  if [ "$ok" -ne 0 ]; then
+    # the circle can sit elsewhere on the page; try a couple of other ayah rows
+    for y in 1200 700 1500; do
+      adb shell input tap 540 "$y" >/dev/null 2>&1; sleep 2
+      if tap "التفسير"; then ok=0; break; fi
+    done
+  fi
+  if [ "$ok" -ne 0 ]; then log "tafsir action not found"; keep no-tafsir-action; return 1; fi
+  sleep 10
+  return 0
+}
+
+# Scrolls the tafsir list until the wanted line is on screen, then takes the still.
+shot_when_visible() {
+  local needle=$1 name=$2 i=0
+  while [ "$i" -lt 30 ]; do
+    if has_text "$needle"; then shot "$name"; return 0; fi
+    adb shell input swipe 540 1700 540 700 300 >/dev/null 2>&1
+    sleep 2; i=$((i+1))
+  done
+  log "never saw: $needle"; keep "$name-failed"; shot "$name-failed"
+  return 1
 }
 
 echo "== settings =="
@@ -92,20 +131,25 @@ p=0; while [ "$p" -lt 40 ]; do
   sleep 4; p=$((p+4))
 done
 
-# 1) covered ayah: سورة التكوير, الميسر (default book)
-log "== covered ayah: التكوير =="
-open_surah "سورة التكوير" && open_tafsir && shot "tafsir-covered-81-11-14"
-adb shell input keyevent 4 >/dev/null 2>&1; sleep 3; adb shell input keyevent 4 >/dev/null 2>&1; sleep 3
+# 1) covered ayah: page 586, الميسر (default book), ayahs 81:11-14 carry the "covered by the previous ayah" line
+log "== covered ayah: page 586, الميسر =="
+if goto_page 586; then
+  open_tafsir && shot_when_visible "تفسيرها ضمن تفسير الآية السابقة" "tafsir-covered-81-11-14"
+fi
+shot "tafsir-screen-586"
+adb shell input keyevent 4 >/dev/null 2>&1; sleep 3
 
-# 2) missing ayah: سورة المدثر, then switch the book to ابن كثير
-log "== missing ayah: المدثر + ابن كثير =="
-if open_surah "سورة المدثر"; then
-  open_tafsir
-  tap "كتاب التفسير" || true
-  sleep 2
-  tap "تفسير ابن كثير" || true
-  sleep 6
-  shot "tafsir-missing-74-ibnkathir"
+# 2) missing ayah: page 406 starts at 30:16, which ابن كثير has nothing for
+log "== missing ayah: page 406 + ابن كثير =="
+if goto_page 406; then
+  if open_tafsir; then
+    tap "كتاب التفسير" || log "book selector not found"
+    sleep 2
+    tap "تفسير ابن كثير" || log "ibn kathir item not found"
+    sleep 12
+    shot_when_visible "لا يوجد تفسير لهذه الآية في هذا الكتاب من الخادم" "tafsir-missing-30-16-ibnkathir"
+    shot "tafsir-screen-406-ibnkathir"
+  fi
 fi
 
 adb logcat -d > "$ART/logcat.txt" 2>&1 || true
