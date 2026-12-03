@@ -279,7 +279,20 @@ cat "$ART/00-probe.txt"
 
 # ---------------------------------------------------------------- install
 echo "== install =="
+# A debug-signed install makes Play Protect and the Play Store put their own
+# screens over the app (a "No harmful apps found" page and a system-update
+# progress card took over a whole capture run). Turn the verifier off, disable
+# the store and the setup wizard, and collapse the shade.
+adb shell settings put global package_verifier_enable 0 || true
+adb shell settings put global verifier_verify_adb_installs 0 || true
+adb shell settings put secure package_verifier_user_consent -1 || true
+adb shell pm disable-user --user 0 com.android.vending || true
+adb shell pm disable-user --user 0 com.google.android.setupwizard || true
+adb shell am force-stop com.android.vending || true
+adb shell cmd statusbar collapse || true
 adb install -r "$APK" || { echo "INSTALL FAILED"; adb logcat -d > "$ART/logcat.txt"; exit 1; }
+adb shell cmd statusbar collapse || true
+adb shell am force-stop com.android.vending || true
 adb shell pm grant $PKG android.permission.RECORD_AUDIO || true
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS || true
 for s in window_animation_scale transition_animation_scale animator_duration_scale; do
