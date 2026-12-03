@@ -19,7 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      QEMU_AUDIO_DRV: pa
+      # The PulseAudio backend crashed the emulator during audio init on this
+      # runner ("pulseaudio: Failed to initialize PA context", then the device
+      # went offline and the job died). Audio input is therefore not usable
+      # here; the take is still the audio track of the video, muxed.
       # live: the image's own recognition service, fed by the virtual microphone.
       # fake: the stand-in service below, when the image has none that works.
       TASMEE_MODE: both
@@ -117,8 +120,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          # -allow-host-audio is required: without it the emulator zeroes out audio input.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none -allow-host-audio
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-boot-anim -camera-back none -camera-front none
           script: bash .github/ci/drive.sh
 
       - name: Upload screenshots, video and logs
