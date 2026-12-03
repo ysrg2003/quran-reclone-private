@@ -52,7 +52,7 @@ jobs:
             python3 ci/tasmee-logging.py "build/$v"
             grep -c TasmeeInput "build/$v/app/src/main/java/com/example/quranoffline/data/RecitationProgressTracker.kt" || true
             echo "sdk.dir=$ANDROID_SDK_ROOT" > "build/$v/local.properties"
-            ( cd "build/$v" && gradle -q --no-daemon -Pkotlin.compiler.execution.strategy=in-process \
+            ( cd "build/$v" && gradle -q --no-daemon -Dorg.gradle.jvmargs="-Xmx3500m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process \
                 :app:assembleOnlineRelease \
                 -x lint -x lintVitalOnlineRelease -x lintVitalAnalyzeOnlineRelease -x lintVitalReportOnlineRelease )
             cp "build/$v/app/build/outputs/apk/online/release/app-online-release.apk" "apk/$v.apk"
