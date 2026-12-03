@@ -57,7 +57,7 @@ jobs:
           curl -fsSL -H "Authorization: token $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
             "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/apk/Tarteelak-1.0.11.apk?ref=ci/apk-1.0.11" \
             -o apk/Tarteelak-1.0.11.apk
-          echo "dad71d9ff5d1527756bb4cfda019c3077fe1d0cffa55f7d934b6403a3b262782  apk/Tarteelak-1.0.11.apk" | sha256sum -c -
+          echo "945c2be26c95e8e4199065ea603c39fdc5a16612d573aaa0ee46cd841eb91065  apk/Tarteelak-1.0.11.apk" | sha256sum -c -
           ls -l apk
 
       - name: Build the tasmee take and start a virtual microphone
