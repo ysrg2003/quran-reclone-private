@@ -376,7 +376,11 @@ log "recogniser mode=$MODE"
 echo "== one continuous recording, starting at the app icon =="
 # Taps must be visible in the delivered video.
 adb shell settings put system show_touches 1 || true
-log "show_touches=$(adb shell settings get system show_touches | tr -d '\r')"
+# The show-touches circle is white, so on a white drawer or a white page it disappears.
+# Pointer location draws a crosshair and a readout instead, which stays visible on any
+# background and shows exactly where each tap lands.
+adb shell settings put system pointer_location 1 || true
+log "show_touches=$(adb shell settings get system show_touches | tr -d '\r') pointer_location=$(adb shell settings get system pointer_location | tr -d '\r')"
 adb shell input keyevent 3 || true
 sleep 2
 # The app was just installed, so open the drawer and start from its icon. Its name is
@@ -393,6 +397,17 @@ for i in 1 2 3 4 5 6; do
 done
 if [ "$ICON_OK" = "0" ]; then
   log "app icon not found in the drawer, the tour cannot open on it"
+else
+  # The icon has to be fully on screen, not clipped by the bottom edge: read its bounds
+  # and scroll once more if its label is cut.
+  for i in 1 2 3; do
+    BOTTOM=$(python3 /tmp/icon_bottom.py)
+    log "icon bottom edge at ${BOTTOM:-none}"
+    if [ -n "$BOTTOM" ] && [ "$BOTTOM" -lt 2150 ] 2>/dev/null; then break; fi
+    adb shell input swipe 540 1600 540 1200 300 || true
+    sleep 2
+    has_text "ترتيلك" >/dev/null 2>&1 || true
+  done
 fi
 shot 00-launcher-app-icon
 dumpxml 00-launcher-app-icon
