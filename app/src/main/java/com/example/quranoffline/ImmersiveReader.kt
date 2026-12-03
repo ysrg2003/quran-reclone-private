@@ -49,6 +49,10 @@ internal fun ImmersiveReader(
     onExit: () -> Unit,
 ) {
     var barsVisible by rememberSaveable { mutableStateOf(true) }
+    // The top bar is drawn over the page. Its measured height is reserved above the page while it is shown, so the
+    // surah header starts below the bar instead of under it. While the bars are hidden (a tasmee run) nothing is
+    // reserved and the page keeps the whole screen.
+    var topBarHeightPx by remember { mutableStateOf(0) }
     var pendingClear by remember { mutableStateOf<String?>(null) }
     var pendingSeen by remember { mutableStateOf(false) }
     var circleClosedFor by remember { mutableStateOf<List<Int>?>(null) }
@@ -123,6 +127,7 @@ internal fun ImmersiveReader(
             Modifier.fillMaxSize()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { toggle() }
                 .verticalScroll(scroll)
+                .padding(top = if (barsVisible && topBarHeightPx > 0) with(LocalDensity.current) { topBarHeightPx.toDp() } else 0.dp)
                 .padding(horizontal = 2.dp),
         ) {
             // Tasmee/hide/results use the same word view as the memorization section, so colours, hide-ayahs,
@@ -328,7 +333,8 @@ internal fun ImmersiveReader(
         if (barsVisible) {
             Surface(
                 color = LocalAppearance.current.primary.copy(alpha = 0.95f), contentColor = Color.White,
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding(),
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()
+                    .onGloballyPositioned { topBarHeightPx = it.size.height },
             ) {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
