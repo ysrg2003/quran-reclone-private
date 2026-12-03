@@ -45,28 +45,20 @@ jobs:
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm || true
 
-      - name: Build the app from this branch
-        # The captures follow the source on this branch, not a published asset, so a
-        # UI change can be seen before it ships. No keystore here: the release build
-        # falls back to the debug signing config when RECLONE_KS is absent, which
-        # installs fine on the emulator.
+      - name: Fetch the signed 1.0.11 APK and verify its hash
+        # The APK is built and signed on the owner's machine with the release key,
+        # which never reaches CI. It sits on a throwaway branch only for the length
+        # of this capture and is deleted afterwards. This is the APK that ships, so
+        # the screenshots show the real build.
         env:
-          RECLONE_APP_ID: "com.tarteelak"
-          RECLONE_ID_SUFFIX: ""
-          RECLONE_APP_LABEL: "ترتيلك: اقرأ وارتق ورتل"
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -x
-          # The project's gradle.properties caps the daemon at 700 MiB, which R8
-          # overruns: the first attempt died at minifyOnlineReleaseWithR8 with
-          # "Could not receive a message from the daemon". Give it room.
-          gradle --no-daemon -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
-            :app:assembleOnlineRelease -x lint -x lintVitalOnlineRelease -x test || exit 1
           mkdir -p apk
-          found=$(find app/build/outputs/apk -name '*.apk' | head -1)
-          test -n "$found" || { echo "NO APK BUILT"; exit 1; }
-          cp "$found" apk/Tarteelak-1.0.11.apk
+          curl -fsSL -H "Authorization: token $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/contents/apk/Tarteelak-1.0.11.apk?ref=ci/apk-1.0.11" \
+            -o apk/Tarteelak-1.0.11.apk
+          echo "dad71d9ff5d1527756bb4cfda019c3077fe1d0cffa55f7d934b6403a3b262782  apk/Tarteelak-1.0.11.apk" | sha256sum -c -
           ls -l apk
-          sha256sum apk/Tarteelak-1.0.11.apk
 
       - name: Build the tasmee take and start a virtual microphone
         run: |
