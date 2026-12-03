@@ -754,8 +754,23 @@ texts
 
 # ---------------------------------------------------------------- dark theme
 echo "== dark theme =="
+# Back out of the downloads sub-page to the settings list first, otherwise the
+# appearance card is not on screen and the tap silently does nothing.
+adb shell input keyevent 4 || true
+sleep 3
+dumpxml 52b-settings-list
+if ! has_text "المظهر والخط"; then
+  adb shell input keyevent 4 || true
+  sleep 3
+  dumpxml 52c-settings-list
+fi
 tap "المظهر والخط" || true
 sleep 4
+if ! has_text "ألوان التطبيق"; then
+  log "APPEARANCE PAGE NOT OPEN"
+  dumpxml 53-appearance-miss
+  texts
+fi
 shot 53-appearance
 dumpxml 53-appearance
 nodes 53-appearance
