@@ -20,9 +20,21 @@ jobs:
     timeout-minutes: 60
     env:
       QEMU_AUDIO_DRV: pa
+      # live: the image's own recognition service, fed by the virtual microphone.
+      # fake: the stand-in service below, when the image has none that works.
+      TASMEE_MODE: both
     steps:
       - name: Check out the workflow's branch
         uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
 
       - name: Enable KVM for the emulator
         run: |
@@ -84,6 +96,14 @@ jobs:
           echo "--- emulator audio options on this runner ---" | tee audio/emulator-audio-help.txt
           "$ANDROID_SDK_ROOT/emulator/emulator" -help 2>&1 | grep -i -E 'audio|mic' | tee -a audio/emulator-audio-help.txt || true
 
+      - name: Build the stand-in recognition service
+        run: |
+          set -eux
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > ci/fake-recognizer/local.properties
+          gradle -q --no-daemon -p ci/fake-recognizer :app:assembleDebug
+          cp ci/fake-recognizer/app/build/outputs/apk/debug/app-debug.apk fake-recognizer.apk
+          ls -l fake-recognizer.apk
+
       - name: Install, drive and capture in the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -103,5 +123,6 @@ jobs:
           path: |
             artifacts/**
             audio/emulator-audio-help.txt
+            fake-recognizer.apk
           retention-days: 30
           if-no-files-found: warn
