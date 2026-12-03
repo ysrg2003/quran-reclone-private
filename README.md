@@ -144,7 +144,11 @@ git rev-list --objects --all > /tmp/quran-reachable-objects.txt
 
 ## الحقوق والخصوصية
 
-راجع `app/src/main/assets/third_party_licenses/NOTICE.md` و`docs/source-lock.md`. وجود MIT/CC BY لمكوّن معين لا يمنح حقاً تلقائياً لإعادة توزيع Word أو الخط أو التسجيل أو timing المشتق. في كلا الإصدارين يرسل التسميع الصوتي صوت المستخدم إلى provider نظام Android وفق إعداد الجهاز؛ وضع الكتابة لا يرسل صوتاً. Offline يشغل صوت الحصري محلياً، ولم يُختبر SpeechRecognizer أو MediaPlayer على هاتف في هذه الجولة.
+راجع `app/src/main/assets/third_party_licenses/NOTICE.md` و`docs/source-lock.md`.
+
+بيانات السور والأجزاء والصفحات (`app/src/main/assets/quran/quran-meta-data.xml`) من مشروع Tanzil، برخصة المشاع الإبداعي بالنسب 3.0 (CC BY 3.0)، والمصدر وشروطه: [tanzil.net](https://tanzil.net) — [شروط الاستخدام](https://tanzil.net/download). الملف يُستخدم كما هو دون تغيير.
+
+وجود MIT/CC BY لمكوّن معين لا يمنح حقاً تلقائياً لإعادة توزيع Word أو الخط أو التسجيل أو timing المشتق. في كلا الإصدارين يرسل التسميع الصوتي صوت المستخدم إلى provider نظام Android وفق إعداد الجهاز؛ وضع الكتابة لا يرسل صوتاً. Offline يشغل صوت الحصري محلياً، ولم يُختبر SpeechRecognizer أو MediaPlayer على هاتف في هذه الجولة.
 
 ## الحالة المثبتة والمؤجلة
 
