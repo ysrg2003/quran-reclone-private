@@ -413,6 +413,16 @@ done
 scroll_top
 sleep 2
 
+# The encoder stops when the app hides the system bars for tasmee, so the tour is
+# recorded in two parts: everything before tasmee, then tasmee from the live state.
+adb shell pkill -INT screenrecord 2>/dev/null || true
+sleep 3
+kill $REC 2>/dev/null || true
+sleep 1
+adb pull /sdcard/tour.mp4 "$ART/00-tourA-raw.mp4" >/dev/null 2>&1 || log "screenrecord missing (part A)"
+log "raw tour A $(probe_stats "$ART/00-tourA-raw.mp4")"
+DURA=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$ART/00-tourA-raw.mp4" 2>/dev/null)
+
 # ---------------------------------------------------------------- tasmee, live recogniser
 echo "== tasmee: live recogniser fed by the virtual microphone =="
 adb logcat -c || true
@@ -430,6 +440,11 @@ texts
 cat "$ART/10-pulse-before.txt"
 
 START=$(date +%s)
+# Part B: the tasmee, recorded from the live state so the bar change cannot stop it.
+adb shell screenrecord --time-limit 120 --bit-rate 4000000 --size 720x1560 /sdcard/tourB.mp4 &
+RECB=$!
+VIDEO_B0=$(date +%s.%N)
+sleep 2
 VIDEO_T1=$(date +%s.%N)
 if [ -f "$TAKE" ]; then
   paplay --device=vsink "$TAKE" &
@@ -473,20 +488,23 @@ echo "motion window ${MOTION_T0}..${MOTION_T1}" > "$ART/motion-window.txt"
 
 adb shell pkill -INT screenrecord 2>/dev/null || true
 sleep 4
-kill $REC 2>/dev/null || true
+kill $RECB 2>/dev/null || true
 sleep 1
-adb pull /sdcard/tour.mp4 "$ART/00-tour-raw.mp4" >/dev/null 2>&1 || log "screenrecord missing"
-log "raw tour $(probe_stats "$ART/00-tour-raw.mp4")"
-M0=$(python3 -c "print(round($MOTION_T0 - $VIDEO_T0, 3))")
-M1=$(python3 -c "print(round($MOTION_T1 - $VIDEO_T0, 3))")
-MF=$(ffprobe -v error -select_streams v:0 -read_intervals "${M0}%${M1}" -show_entries frame=pts_time -of csv=p=0 "$ART/00-tour-raw.mp4" 2>/dev/null | wc -l)
+adb pull /sdcard/tourB.mp4 "$ART/00-tourB-raw.mp4" >/dev/null 2>&1 || log "screenrecord missing (part B)"
+log "raw tour B $(probe_stats "$ART/00-tourB-raw.mp4")"
+M0=$(python3 -c "print(round($MOTION_T0 - $VIDEO_B0, 3))")
+M1=$(python3 -c "print(round($MOTION_T1 - $VIDEO_B0, 3))")
+MF=$(ffprobe -v error -select_streams v:0 -read_intervals "${M0}%${M1}" -show_entries frame=pts_time -of csv=p=0 "$ART/00-tourB-raw.mp4" 2>/dev/null | wc -l)
 MD=$(python3 -c "print(round($M1 - $M0, 3))")
 python3 -c "print('animated window %.2fs, %d frames, %.1f fps' % ($MD, $MF, ($MF/$MD if $MD else 0)))" | tee -a "$ART/video-stats.txt"
-# The full tour ships silent: a 24 s recitation under a two-minute tour is a broken file.
-cfr25 "$ART/00-tour-raw.mp4" "$ART/00-tour-cfr.mp4"
-# Sound only where it belongs: the take starts at the tasmee and is padded with
-# silence to the end of the clip, so the rest of the tour stays silent.
-OFFSET=$(python3 -c "print(round($VIDEO_T1 - $VIDEO_T0, 3))")
+cfr25 "$ART/00-tourA-raw.mp4" "$ART/00-tourA-cfr.mp4"
+cfr25 "$ART/00-tourB-raw.mp4" "$ART/00-tourB-cfr.mp4"
+printf "file '%s'\nfile '%s'\n" "$ART/00-tourA-cfr.mp4" "$ART/00-tourB-cfr.mp4" > "$ART/concat.txt"
+ffmpeg -v error -y -f concat -safe 0 -i "$ART/concat.txt" -c copy "$ART/00-tour-cfr.mp4" \
+  && log "concatenated tour $(probe_stats "$ART/00-tour-cfr.mp4")" || log "CONCAT FAILED"
+# Sound only where it belongs: the take starts when the tasmee went live (2 s into
+# part B) and is padded with silence to the end, so the rest of the tour is silent.
+OFFSET=$(python3 -c "print(round($DURA + 2.0, 3))")
 echo "take starts at ${OFFSET}s into 00-tour-cfr.mp4" >> "$ART/audio-offset.txt"
 mux_take "$ART/00-tour-cfr.mp4" "$OFFSET" "$ART/00-tour.mp4"
 motion_check "$ART/00-tour.mp4"
@@ -561,12 +579,10 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   open_reader
   # Record the tasmee itself, not the navigation before it: the clip has to open on
   # the tasmee so the recitation take starts near its beginning.
+  start_tasmee 26-standin-video-scope
   adb shell screenrecord --time-limit 100 --bit-rate 4000000 --size 720x1560 /sdcard/standin.mp4 &
   REC2=$!
   VIDEO2_T0=$(date +%s.%N)
-  sleep 2
-  start_tasmee 26-standin-video-scope
-  VIDEO2_T1=$(date +%s.%N)
   sleep 40
   adb shell pkill -INT screenrecord 2>/dev/null || true
   sleep 4
@@ -575,7 +591,7 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   adb pull /sdcard/standin.mp4 "$ART/20-standin-raw.mp4" >/dev/null 2>&1 || log "standin recording missing"
   log "raw standin $(probe_stats "$ART/20-standin-raw.mp4")"
   cfr25 "$ART/20-standin-raw.mp4" "$ART/20-standin-tour.mp4"
-  OFFSET2=$(python3 -c "print(round($VIDEO2_T1 - $VIDEO2_T0, 3))")
+  OFFSET2=2.0
   echo "take starts at ${OFFSET2}s into 20-standin-tour.mp4" >> "$ART/audio-offset.txt"
   mux_take "$ART/20-standin-tour.mp4" "$OFFSET2" "$ART/21-tasmee-with-sound.mp4"
   motion_check "$ART/21-tasmee-with-sound.mp4"
