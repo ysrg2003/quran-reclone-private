@@ -859,7 +859,7 @@ private fun EngineCard() {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("محرك التسميع", fontWeight = FontWeight.Bold)
             Text("في Online وOffline يستخدم التطبيق Android SpeechRecognizer؛ لذلك يحتاج التسميع الصوتي إلى اتصال بالإنترنت ولا يُحفظ صوتك داخل التطبيق.", color = Color(0xFF36584B))
-            Text("Online يضمّن قواعد البيانات والـpreview ويجلب صوت الحصري عند الحاجة. Offline يضمّن قواعد البيانات وأصوات الحصري كلها داخل التطبيق. وضع التسميع بالكتابة يعمل محلياً في الإصدارين.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF66736C))
+            Text("Online يضمّن قواعد البيانات والـpreview ويجلب صوت الحصري عند الحاجة. Offline يضمّن قواعد البيانات وأصوات الحصري كلها داخل التطبيق.", style = MaterialTheme.typography.bodySmall, color = Color(0xFF66736C))
         }
     }
 }
