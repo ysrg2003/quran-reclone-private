@@ -474,6 +474,12 @@ cat "$ART/10-pulse-before.txt"
 
 START=$(date +%s)
 # Part B: the tasmee, recorded from the live state so the bar change cannot stop it.
+# Animations are switched back on for the recording: with animator_duration_scale 0 the
+# app's own cursor and mic animations never run, the screen is static, and the encoder
+# writes almost no frames.
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global $s 1.0 || true
+done
 adb shell screenrecord --time-limit 120 --bit-rate 4000000 --size 720x1560 /sdcard/tourB.mp4 &
 RECB=$!
 VIDEO_B0=$(date +%s.%N)
@@ -525,6 +531,9 @@ sleep 4
 kill $RECB 2>/dev/null || true
 sleep 1
 adb pull /sdcard/tourB.mp4 "$ART/00-tourB-raw.mp4" >/dev/null 2>&1 || log "screenrecord missing (part B)"
+for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+  adb shell settings put global $s 0 || true
+done
 log "raw tour B $(probe_stats "$ART/00-tourB-raw.mp4")"
 M0=$(python3 -c "print(round($MOTION_T0 - $VIDEO_B0, 3))")
 M1=$(python3 -c "print(round($MOTION_T1 - $VIDEO_B0, 3))")
@@ -627,6 +636,9 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   adb shell pkill -INT screenrecord 2>/dev/null || true
   sleep 3
   adb shell rm -f /sdcard/standin.mp4 || true
+  for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+    adb shell settings put global $s 1.0 || true
+  done
   adb shell screenrecord --time-limit 100 --bit-rate 4000000 --size 720x1560 /sdcard/standin.mp4 &
   REC2=$!
   VIDEO2_T0=$(date +%s.%N)
@@ -639,6 +651,9 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   kill $REC2 2>/dev/null || true
   sleep 1
   adb pull /sdcard/standin.mp4 "$ART/20-standin-raw.mp4" >/dev/null 2>&1 || log "standin recording missing"
+  for s in window_animation_scale transition_animation_scale animator_duration_scale; do
+    adb shell settings put global $s 0 || true
+  done
   log "raw standin $(probe_stats "$ART/20-standin-raw.mp4")"
   cfr25 "$ART/20-standin-raw.mp4" "$ART/20-standin-tour.mp4"
   OFFSET2=2.0
