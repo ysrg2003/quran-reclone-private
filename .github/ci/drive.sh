@@ -32,6 +32,14 @@ dumpxml() {
   fi
 }
 
+# has_text <label>: reads the screen and reports whether the label is there,
+# without pressing anything.
+has_text() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 1
+  grep -q -- "$1" /tmp/ui.xml
+}
+
 texts() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || { log "texts: no ui xml"; return 1; }
@@ -120,6 +128,37 @@ dismiss_tooltip() {
   fi
 }
 
+# tap_last <label>: like tap, but takes the last match. A bottom sheet repeats
+# its first row's text in its own header, so the row is the later node.
+tap_last() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || { log "TAP_LAST $1: no ui xml"; return 1; }
+  python3 - "$1" <<'PY'
+import re, subprocess, sys, xml.etree.ElementTree as ET
+label = sys.argv[1]
+try:
+    root = ET.parse('/tmp/ui.xml').getroot()
+except Exception as exc:
+    print('TAP_LAST xml unreadable:', exc); sys.exit(1)
+exact, contains = [], []
+for node in root.iter('node'):
+    t = (node.get('text') or '').strip()
+    d = (node.get('content-desc') or '').strip()
+    if t == label or d == label:
+        exact.append(node)
+    elif label in t or label in d:
+        contains.append(node)
+for node in reversed(exact or contains):
+    nums = re.findall(r'-?\d+', node.get('bounds') or '')
+    if len(nums) == 4:
+        x = (int(nums[0]) + int(nums[2])) // 2
+        y = (int(nums[1]) + int(nums[3])) // 2
+        subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
+        print('TAPPED_LAST', label, x, y); sys.exit(0)
+print('NOT FOUND', label); sys.exit(1)
+PY
+}
+
 longpress() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || { log "LONGPRESS: no ui xml"; return 1; }
@@ -157,8 +196,15 @@ start_tasmee() {
   tap "بدء التسميع" || true
   sleep 4
   dumpxml "$1-scope"
-  tap "تسميع الصفحة" || true
-  sleep 5
+  tap_last "تسميع الصفحة" || true
+  sleep 6
+  # Proof that the session is really live: the mic control flips to stop.
+  # This only reads the screen; it must not press anything.
+  if has_text "إيقاف التسميع"; then
+    log "SESSION LIVE: stop control present"
+  else
+    log "SESSION NOT LIVE"
+  fi
 }
 
 mux() { # mux <video-in> <offset-seconds> <video-out>
@@ -251,6 +297,8 @@ texts
 
 echo "== reciter audio playing =="
 tap "تشغيل القراءة" || true
+sleep 4
+tap "صفحة 1" || true
 sleep 6
 shot 07-reciter-playing
 dumpxml 07-reciter-playing
