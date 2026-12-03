@@ -603,8 +603,14 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   open_reader
   # Record the tasmee itself, not the navigation before it: the clip has to open on
   # the tasmee so the recitation take starts near its beginning.
-  start_tasmee 26-standin-video-scope
-  # A stale recorder from the tour can hold the encoder and leave a 0-byte file.
+  # The session has to be live before recording starts: a static tasmee screen
+  # gives screenrecord nothing to encode and the file comes out with one frame.
+  for attempt in 1 2 3; do
+    start_tasmee "26-standin-video-scope-$attempt"
+    if has_text "إيقاف التسميع"; then log "SESSION LIVE on attempt $attempt"; break; fi
+    log "session not live on attempt $attempt, retrying"
+    sleep 3
+  done
   adb shell pkill -INT screenrecord 2>/dev/null || true
   sleep 3
   adb shell rm -f /sdcard/standin.mp4 || true
@@ -612,8 +618,9 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   REC2=$!
   VIDEO2_T0=$(date +%s.%N)
   sleep 5
-  log "standin recording size after 5s: $(adb shell stat -c %s /sdcard/standin.mp4 2>/dev/null | tr -d '\r')"
-  sleep 35
+  SIZE5=$(adb shell stat -c %s /sdcard/standin.mp4 2>/dev/null | tr -d '\r')
+  log "standin recording size after 5s: ${SIZE5:-none}"
+  sleep 30
   adb shell pkill -INT screenrecord 2>/dev/null || true
   sleep 4
   kill $REC2 2>/dev/null || true
