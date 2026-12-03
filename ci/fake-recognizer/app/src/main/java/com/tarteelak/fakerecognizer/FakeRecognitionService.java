@@ -37,11 +37,18 @@ public class FakeRecognitionService extends RecognitionService {
         final String text;
         final long millis;
         final int error;
+        /** FINAL turns deliver only the finished utterance, with no partial results, so a take can compare feeds. */
+        final boolean finalsOnly;
 
         Turn(String text, long millis, int error) {
+            this(text, millis, error, false);
+        }
+
+        Turn(String text, long millis, int error, boolean finalsOnly) {
             this.text = text;
             this.millis = millis;
             this.error = error;
+            this.finalsOnly = finalsOnly;
         }
     }
 
@@ -80,7 +87,12 @@ public class FakeRecognitionService extends RecognitionService {
             if (line.isEmpty()) continue;
             String[] parts = line.split("\\|");
             if (parts.length < 2) continue;
-            if (parts[0].trim().equals("ERR")) {
+            if (parts[0].trim().equals("FINAL")) {
+                long millis = 5000;
+                try { millis = Long.parseLong(parts[parts.length - 1].trim()); } catch (NumberFormatException ignored) { }
+                String text = parts.length >= 3 ? parts[1].trim() : "";
+                turns.add(new Turn(text, millis, 0, true));
+            } else if (parts[0].trim().equals("ERR")) {
                 int code = SpeechRecognizer.ERROR_NETWORK;
                 try { code = Integer.parseInt(parts[1].trim()); } catch (NumberFormatException ignored) { }
                 turns.add(new Turn("", 0, code));
@@ -138,7 +150,7 @@ public class FakeRecognitionService extends RecognitionService {
         }
 
         List<String> words = Arrays.asList(current.text.split(" "));
-        for (int upTo = 1; upTo <= words.size(); upTo++) {
+        for (int upTo = 1; upTo <= words.size() && !current.finalsOnly; upTo++) {
             final String partial = join(words, upTo);
             final long at = (current.millis * upTo) / (words.size() + 1);
             handler.postDelayed(() -> {

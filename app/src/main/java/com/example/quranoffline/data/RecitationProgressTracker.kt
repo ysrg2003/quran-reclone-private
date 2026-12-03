@@ -165,6 +165,8 @@ class RecitationProgressTracker(
 
     fun update(input: RecitationProgressInput): RecitationProgressResult {
         val tokens = tokenize(input.transcript)
+        // v1.0.12 verification: what actually reaches the tracker, per update (partial and final).
+        android.util.Log.i("TasmeeInput", "final=${input.isFinal} segmentCompleted=${input.segmentCompleted} ayah=$currentAyahIndex tokens=${tokens.joinToString(" ")}")
         val changed = tokens != lastTranscriptTokens
         lastTranscriptTokens = tokens
         val stable = input.isFinal || input.segmentCompleted

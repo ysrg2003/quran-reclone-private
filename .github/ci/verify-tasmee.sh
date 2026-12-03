@@ -189,15 +189,17 @@ for node in root.iter('node'):
     clickable = node.get('clickable') == 'true' or node.get('checkable') == 'true'
     if not clickable:
         continue
-    if nb[1] <= cy <= nb[3] and nb[0] >= b[0]:
-        if best is None or nb[0] > box(best)[0]:
-            best = node
+    if nb[1] <= cy <= nb[3]:
+        # RTL: the switch is to the LEFT of its label, so pick the nearest toggleable node on the row.
+        gap = min(abs(nb[0] - b[2]), abs(b[0] - nb[2]))
+        if best is None or gap < best[0]:
+            best = (gap, node)
 if best is not None:
-    nb = box(best)
+    nb = box(best[1])
     x = (nb[0] + nb[2]) // 2
     y = (nb[1] + nb[3]) // 2
     subprocess.run(['adb', 'shell', 'input', 'swipe', str(x), str(y), str(x), str(y), '350'], check=False)
-    print('TOGGLED switch on row', label, x, y, 'checked=%s' % best.get('checked')); sys.exit(0)
+    print('TOGGLED switch on row', label, x, y, 'checked=%s' % best[1].get('checked')); sys.exit(0)
 x = 990
 subprocess.run(['adb', 'shell', 'input', 'swipe', str(x), str(cy), str(x), str(cy), '350'], check=False)
 print('TOGGLED by right-edge fallback', label, x, cy); sys.exit(0)
@@ -224,12 +226,22 @@ wait_turn() { # wait_turn <n> <seconds>
   return 1
 }
 
+# The first launch after an install puts a word-audio download prompt over the reader.
+dismiss_word_audio_prompt() {
+  if has_text "تنزيل صوت الكلمات"; then
+    log "word-audio prompt on screen, dismissing with لاحقًا"
+    tap "لاحقًا" || tap_last "لاحقًا" || true
+    sleep 3
+  fi
+}
+
 start_app() {
   adb shell am force-stop $PKG >/dev/null 2>&1 || true
   sleep 2
   adb logcat -c >/dev/null 2>&1 || true
   adb shell am start -W -n $PKG/$ACT >/dev/null 2>&1 || true
   sleep 8
+  dismiss_word_audio_prompt
 }
 
 open_reader() {
@@ -266,10 +278,29 @@ start_tasmee() {
   if has_text "إيقاف التسميع"; then log "SESSION LIVE"; else log "SESSION NOT LIVE"; fi
 }
 
+# wait_correction <seconds>: waits for a correction line since the last logcat clear, so the still is taken
+# while the marks of that correction are on screen and not after it finished.
+wait_correction() {
+  local waited=0
+  while [ "$waited" -lt "$1" ]; do
+    if adb logcat -d -s TasmeeCorrection:I 2>/dev/null | grep -q TasmeeCorrection; then
+      log "correction seen after ${waited}s"
+      return 0
+    fi
+    sleep 1
+    waited=$((waited+1))
+  done
+  log "no correction within $1 s"
+  return 1
+}
+
 corrections() {
   adb logcat -d -s TasmeeCorrection:I 2>/dev/null | grep TasmeeCorrection > "$ART/$1-correction.txt" || true
+  adb logcat -d -s TasmeeInput:I 2>/dev/null | grep TasmeeInput > "$ART/$1-input.txt" || true
   log "--- corrections during $1 ---"
   cat "$ART/$1-correction.txt"
+  log "--- tokens that reached the tracker during $1 (last 20) ---"
+  tail -20 "$ART/$1-input.txt"
 }
 
 # run_take <name> <script>: one tasmee session, stills at the last turn, correction log.
@@ -282,10 +313,11 @@ run_take() {
   start_tasmee "$name"
   shot "$name-start"
   wait_turn 1 40 || true
-  wait_turn 2 40 || true
-  sleep 4
+  if wait_correction 60; then sleep 2; else wait_turn 2 40 || true; sleep 3; fi
   shot "$name"
   dumpxml "$name"
+  sleep 3
+  shot "$name-3s"
   corrections "$name"
   tap "إيقاف التسميع" || true
   sleep 3
@@ -312,6 +344,10 @@ done
 # skipped-position counter reached the whole-ayah threshold on this single mistake.
 echo "== A: one wrong word =="
 run_take 01-wrong-word "بسم الله الرحمن الرحيم|4000;كتاب قلم ورقة|9000"
+
+# E: the same words as A, delivered as finished utterances only (no partial results), so the two feeds can be compared.
+echo "== E: finals only =="
+run_take 05-finals-only "FINAL|بسم الله الرحمن الرحيم|4000;FINAL|كتاب قلم ورقة|9000"
 
 # B: a real skipped ayah. Two words that open ayah 5 while ayah 2 is due.
 echo "== B: skipped ayah =="
