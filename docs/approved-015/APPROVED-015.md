@@ -40,3 +40,10 @@ His designation: the candidate 4 build is approved release 015, to be published 
 
 ## Archive note
 Approved numbers: v01 to v06, 010, 011, 012, 013 (1.0.10) and this one, 015 (versionCode 37, Tarteelak 1.0.11). approved-v01..v06, 010..013 docs and every earlier tag and asset are unchanged. The 1.0.11 number was reused for this fixed build.
+
+## Known issues / leftover text (owner's decision, 3 Dec 2026)
+- The Online/Offline settings note still says typed tasmee works locally in both builds (MainActivity.kt:862, inside EngineCard, Settings section 3 "محرك التعرف ومحرك التسميع"). The claim is false.
+- Typed tasmee has no reachable UI. Its only screen is RecitationCard (MainActivity.kt:1045), called only from ReaderScreen (:1416); ReaderScreen's only call site is `4 -> ReaderScreen(...)` (:374) inside the Scaffold guarded by `if (!immersive && tab != 4)` (:264), and since a477e3d (27 Nov 2026, "v20: full-bleed reader") `LaunchedEffect(tab) { if (tab == 4) immersive = true }` (:248) with `if (immersive || tab == 4) ImmersiveReader(...)` (:432) means tab 4 always draws ImmersiveReader. ImmersiveReader.kt has no typed input. The typed code is still compiled in (QuranViewModel.kt:255, :896, :902, :906; typed flags in RecitationMatcher.kt:124 and PronunciationSpeechMatcher.kt); only its screen is unreachable.
+- The same sentence was in the 1.0.10 build (tag tarteelak-v1.0.10, commit dc42a62, line 862) and 1.0.10's release notes did not mention it. It is not new in 1.0.11 and not caused by candidate 4; candidate 4 branched from dc42a62, before the removal commit.
+- The fix is one line, deleting that sentence from EngineCard. It is already written as commit 929e0a3 on tafsir-v06 (3 Dec 2026 04:43), which is not an ancestor of 0b85a73 and so is not in this build.
+- The owner's decision on 3 Dec 2026: leave the line in the app, no new build, and record it here and in the release notes so the mistake is not repeated.
