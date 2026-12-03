@@ -6,17 +6,17 @@ import java.net.URI
 import org.json.JSONObject
 
 /** Selected Arabic tafsir books of the Quran.Foundation API (api.quran.com/api/v4/resources/tafsirs, checked live 2026-11-30). */
-data class TafsirBook(val id: Int, val name: String, val gapNote: String? = null)
+data class TafsirBook(val id: Int, val name: String)
 
 object TafsirBooks {
     // Coverage was measured over all 6,236 ayahs (grouped multi-ayah entries counted as covered). Complete: Baghawi, Qurtubi, Wasit; Muyassar except 6 undetermined ayahs.
     // User 41454320 + 41455381: exactly these five books. Order: complete books first, then Ibn Kathir (31 ayahs absent in the API).
     val all = listOf(
-        TafsirBook(16, "التفسير الميسر", "6 آيات غير محسومة في الـAPI"),
+        TafsirBook(16, "التفسير الميسر"),
         TafsirBook(90, "تفسير القرطبي"),
         TafsirBook(94, "تفسير البغوي"),
         TafsirBook(93, "التفسير الوسيط (الطنطاوي)"),
-        TafsirBook(14, "تفسير ابن كثير", "31 آية بلا تفسير في الـAPI"),
+        TafsirBook(14, "تفسير ابن كثير"),
     )
     const val DEFAULT_ID = 16
     fun byId(id: Int) = all.firstOrNull { it.id == id } ?: all.first()
@@ -38,6 +38,22 @@ sealed class TafsirRow {
     data class Missing(val surah: Int, val ayah: Int) : TafsirRow()
     data class Loading(val surah: Int, val ayah: Int) : TafsirRow()
     data class Error(val surah: Int, val ayah: Int) : TafsirRow()
+}
+
+/**
+ * Ayahs the API returns no entry of their own for, but whose text is covered inside a neighbouring ayah's entry in the
+ * same book. Measured against api.quran.com on 3 Dec 2026, reading the neighbouring entries: every الميسر hole is
+ * covered by the entry of the ayah before it, and seven of ابن كثير's 31 are quoted inside a neighbouring entry. The
+ * rest of ابن كثير's holes have no tafsir in that book at all. Only these two books have holes.
+ */
+object TafsirCoverage {
+    /** book id -> ayah keys ("surah:ayah") covered by the entry of an earlier ayah. */
+    val coveredByPrevious: Map<Int, Set<String>> = mapOf(
+        16 to setOf("70:29", "70:30", "81:11", "81:12", "81:13", "81:14"),
+        14 to setOf("26:104", "26:159", "26:175", "47:28", "53:15", "77:14"),
+    )
+    /** book id -> ayah keys covered by the entry of the ayah after them. */
+    val coveredByNext: Map<Int, Set<String>> = mapOf(14 to setOf("37:137"))
 }
 
 object Tafsir {

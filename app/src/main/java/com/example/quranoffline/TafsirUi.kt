@@ -76,13 +76,12 @@ internal fun TafsirPageScreen(state: QuranUiState, onDismiss: () -> Unit) {
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                             TafsirBooks.all.forEach { b ->
                                 DropdownMenuItem(
-                                    text = { Column { Text(b.name, fontWeight = if (b.id == bookId) FontWeight.Bold else FontWeight.Normal); b.gapNote?.let { Text(it, fontSize = 11.sp, color = Color(0xFF8A5A00)) } } },
+                                    text = { Text(b.name, fontWeight = if (b.id == bookId) FontWeight.Bold else FontWeight.Normal) },
                                     onClick = { bookId = b.id; prefs.edit().putInt("book", b.id).apply(); menu = false },
                                 )
                             }
                         }
                     }
-                    book.gapNote?.let { Text("ملاحظة: $it", Modifier.padding(top = 4.dp), fontSize = 11.sp, color = Color(0xFFFFE0A3)) }
                 }
             }
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -104,7 +103,18 @@ internal fun TafsirPageScreen(state: QuranUiState, onDismiss: () -> Unit) {
                                     TextButton(onClick = { expanded[key] = !open }, contentPadding = PaddingValues(0.dp)) { Text(if (open) "عرض أقل" else "عرض المزيد") }
                                 }
                                 is TafsirRow.Member -> Text("تفسير هذه الآية ضمن تفسير الآية ${row.ownerKey.substringAfter(':')} أعلاه.", fontSize = 13.sp, color = Color(0xFF66736C))
-                                is TafsirRow.Missing -> Text("لا يتوفر تفسير هذه الآية في هذا الكتاب عبر الـAPI. اختر كتابًا آخر من القائمة.", fontSize = 13.sp, color = Color(0xFF8A5A00))
+                                is TafsirRow.Missing -> {
+                                    // v1.0.12: say which of the two cases this ayah is, per ayah, instead of one global note.
+                                    val k = "${row.surah}:${row.ayah}"
+                                    val line = when {
+                                        com.example.quranoffline.data.TafsirCoverage.coveredByPrevious[bookId]?.contains(k) == true ->
+                                            "تفسيرها ضمن تفسير الآية السابقة."
+                                        com.example.quranoffline.data.TafsirCoverage.coveredByNext[bookId]?.contains(k) == true ->
+                                            "تفسيرها ضمن تفسير الآية التالية."
+                                        else -> "لا يوجد تفسير لهذه الآية في هذا الكتاب."
+                                    }
+                                    Text(line, fontSize = 13.sp, color = Color(0xFF8A5A00))
+                                }
                                 is TafsirRow.Loading -> Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)); Text("جارٍ التحميل…", fontSize = 13.sp) }
                                 is TafsirRow.Error -> Column { Text("تعذّر التحميل (يحتاج اتصالاً بالإنترنت).", fontSize = 13.sp, color = Color(0xFFB3261E)); TextButton(onClick = { retry++ }, contentPadding = PaddingValues(0.dp)) { Text("إعادة المحاولة") } }
                             }

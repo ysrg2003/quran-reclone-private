@@ -45,11 +45,10 @@ fun TafsirDownloadSettingsCard(suras: List<QuranSuraMetadata>) {
                 OutlinedButton(onClick = { menu = true }, Modifier.fillMaxWidth()) { Text("الكتاب: ${book.name}") }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     TafsirBooks.all.forEach { b ->
-                        DropdownMenuItem(text = { Column { Text(b.name); b.gapNote?.let { Text(it, fontSize = 11.sp, color = Color(0xFF8A5A00)) } } }, onClick = { bookId = b.id; prefs.edit().putInt("dl_book", b.id).apply(); menu = false })
+                        DropdownMenuItem(text = { Text(b.name) }, onClick = { bookId = b.id; prefs.edit().putInt("dl_book", b.id).apply(); menu = false })
                     }
                 }
             }
-            book.gapNote?.let { Text("ملاحظة: $it", fontSize = 11.sp, color = Color(0xFF8A5A00)) }
             Text("المنزّل لهذا الكتاب: $done من $totalAyahs آية (${"%.1f".format(java.util.Locale.ROOT, used / 1048576.0)} ميغابايت). الآيات التي لا يوفر الـAPI تفسيرًا لها تُحتسب مفحوصة.", color = Color(0xFF66736C))
             Text(if (netTotal != null && diskTotal != null) "حجم الكتاب كاملاً: تنزيل ${mb(netTotal)} من الإنترنت (مقاس فعليًا)، ويشغل ${mb(diskTotal)} على الجهاز (حجم الملفات التي يحفظها التطبيق)." else "حجم هذا الكتاب غير متاح.", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
