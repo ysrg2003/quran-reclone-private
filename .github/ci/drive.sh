@@ -136,6 +136,7 @@ shot 00-launcher-app-icon
 dumpxml 00-launcher-app-icon
 adb shell screenrecord --time-limit 170 --bit-rate 6000000 --size 720x1560 /sdcard/tour.mp4 &
 REC=$!
+VIDEO_T0=$(date +%s.%N)
 sleep 2
 adb shell am start -W -n $PKG/$ACT || true
 
@@ -190,6 +191,7 @@ echo "== tasmee: play the take into the virtual microphone =="
 cat "$ART/09-pulse-before.txt"
 
 START=$(date +%s)
+VIDEO_T1=$(date +%s.%N)
 if [ -f "$TAKE" ]; then
   paplay --device=vsink "$TAKE" &
   PLAY=$!
@@ -224,8 +226,24 @@ tap "إيقاف التسميع" || true
 sleep 5
 shot 11-tasmee-stopped
 dumpxml 11-tasmee-stopped
-adb pull /sdcard/tour.mp4 "$ART/00-tour-from-app-icon.mp4" >/dev/null 2>&1 || log "screenrecord missing"
+adb shell pkill -INT screenrecord 2>/dev/null || true
+sleep 4
 kill $REC 2>/dev/null || true
+sleep 1
+adb pull /sdcard/tour.mp4 "$ART/00-tour-from-app-icon.mp4" >/dev/null 2>&1 || log "screenrecord missing"
+
+# screenrecord never captures sound, so the take that was played into the
+# virtual microphone is muxed onto the recording at the offset measured above.
+if [ -s "$ART/00-tour-from-app-icon.mp4" ] && [ -f "$TAKE" ]; then
+  OFFSET=$(python3 -c "print(round($VIDEO_T1 - $VIDEO_T0, 3))")
+  echo "audio starts at ${OFFSET}s into the recording" > "$ART/audio-offset.txt"
+  log "muxing audio at offset ${OFFSET}s"
+  ffmpeg -v error -y -i "$ART/00-tour-from-app-icon.mp4" -itsoffset "$OFFSET" -i "$TAKE" \
+    -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k "$ART/00-tour-with-sound.mp4" \
+    && log "muxed video written" || log "MUX FAILED"
+else
+  log "no video or no take, nothing to mux"
+fi
 
 # ---------------------------------------------------------------- offline behaviour
 echo "== tasmee with the connection dropped =="

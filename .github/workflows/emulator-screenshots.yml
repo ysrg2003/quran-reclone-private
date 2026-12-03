@@ -43,6 +43,8 @@ jobs:
       - name: Build the tasmee take and start a virtual microphone
         run: |
           set -eux
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg pulseaudio pulseaudio-utils
           mkdir -p audio
           # Al-Husary, the reciter the app itself streams from. Fetched at run time
           # and never committed: nothing licensed goes into the repository.
@@ -70,8 +72,6 @@ jobs:
           # source, which becomes the machine's microphone.
           export XDG_RUNTIME_DIR=/tmp/pa-runtime
           mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq pulseaudio pulseaudio-utils ffmpeg
           pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit --log-target=file:/tmp/pulse.log || true
           sleep 3
           pactl info || true
