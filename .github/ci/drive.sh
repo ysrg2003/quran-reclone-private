@@ -520,8 +520,11 @@ MD=$(python3 -c "print(round($M1 - $M0, 3))")
 python3 -c "print('animated window %.2fs, %d frames, %.1f fps' % ($MD, $MF, ($MF/$MD if $MD else 0)))" | tee -a "$ART/video-stats.txt"
 cfr25 "$ART/00-tourA-raw.mp4" "$ART/00-tourA-cfr.mp4"
 cfr25 "$ART/00-tourB-raw.mp4" "$ART/00-tourB-cfr.mp4"
-printf "file '%s'\nfile '%s'\n" "$ART/00-tourA-cfr.mp4" "$ART/00-tourB-cfr.mp4" > "$ART/concat.txt"
-ffmpeg -v error -y -f concat -safe 0 -i "$ART/concat.txt" -c copy "$ART/00-tour-cfr.mp4" \
+# Re-encode at the join: stream copy refused the two parts, and a filter concat
+# keeps one constant 25 fps timeline.
+ffmpeg -v error -y -i "$ART/00-tourA-cfr.mp4" -i "$ART/00-tourB-cfr.mp4" \
+  -filter_complex "[0:v][1:v]concat=n=2:v=1:a=0,fps=25" -c:v libx264 -preset veryfast -crf 20 \
+  -pix_fmt yuv420p -an -movflags +faststart "$ART/00-tour-cfr.mp4" \
   && log "concatenated tour $(probe_stats "$ART/00-tour-cfr.mp4")" || log "CONCAT FAILED"
 # Sound only where it belongs: the take starts when the tasmee went live (2 s into
 # part B) and is padded with silence to the end, so the rest of the tour is silent.
@@ -601,10 +604,16 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   # Record the tasmee itself, not the navigation before it: the clip has to open on
   # the tasmee so the recitation take starts near its beginning.
   start_tasmee 26-standin-video-scope
+  # A stale recorder from the tour can hold the encoder and leave a 0-byte file.
+  adb shell pkill -INT screenrecord 2>/dev/null || true
+  sleep 3
+  adb shell rm -f /sdcard/standin.mp4 || true
   adb shell screenrecord --time-limit 100 --bit-rate 4000000 --size 720x1560 /sdcard/standin.mp4 &
   REC2=$!
   VIDEO2_T0=$(date +%s.%N)
-  sleep 40
+  sleep 5
+  log "standin recording size after 5s: $(adb shell stat -c %s /sdcard/standin.mp4 2>/dev/null | tr -d '\r')"
+  sleep 35
   adb shell pkill -INT screenrecord 2>/dev/null || true
   sleep 4
   kill $REC2 2>/dev/null || true
