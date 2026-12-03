@@ -47,3 +47,6 @@ Approved numbers: v01 to v06, 010, 011, 012, 013 (1.0.10) and this one, 015 (ver
 - The same sentence was in the 1.0.10 build (tag tarteelak-v1.0.10, commit dc42a62, line 862) and 1.0.10's release notes did not mention it. It is not new in 1.0.11 and not caused by candidate 4; candidate 4 branched from dc42a62, before the removal commit.
 - The fix is one line, deleting that sentence from EngineCard. It is already written as commit 929e0a3 on tafsir-v06 (3 Dec 2026 04:43), which is not an ancestor of 0b85a73 and so is not in this build.
 - The owner's decision on 3 Dec 2026: leave the line in the app, no new build, and record it here and in the release notes so the mistake is not repeated.
+
+## Superseded, 3 Dec 2026 20:44 Cairo
+The owner approved the one-line fix as approved-016 (Telegram 55252743) and it is now the published 1.0.11: versionCode 38, sha256 a9613cc8e370cf0ce9f852e60643e7f8926cb31b68aa51c9a92d0aeccd2dff08. The tag tarteelak-v1.0.11 and the release asset now carry that build; this versionCode 37 APK is archived at /downloads/qs/backup/1.0.11-approved-015/ and in Drive. See docs/approved-016/APPROVED-016.md on branch candidate-5-1.0.11. Nothing in this document is retracted.
