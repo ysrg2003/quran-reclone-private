@@ -401,24 +401,22 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   adb install -r fake-recognizer.apk || log "FAKE RECOGNIZER INSTALL FAILED"
   adb shell settings put secure voice_recognition_service com.tarteelak.fakerecognizer/.FakeRecognitionService
   log "voice_recognition_service=$(adb shell settings get secure voice_recognition_service | tr -d '\r')"
-  # RecognitionService refuses a caller without RECORD_AUDIO ("caller doesn't
-  # have permission:android.permission.RECORD_AUDIO"), so the grant is checked
-  # and re-applied here, after the install, and its result is logged.
+  # RecognitionService refuses a caller without RECORD_AUDIO, and the check also
+  # consults the app-op, so both are set explicitly and read back.
   adb shell pm grant $PKG android.permission.RECORD_AUDIO || log "GRANT FAILED"
-  # RecognitionService checks RECORD_AUDIO inside the service's own process.
   adb shell pm grant com.tarteelak.fakerecognizer android.permission.RECORD_AUDIO || log "STANDIN GRANT FAILED"
-  # The check also consults the app-op, so both are set explicitly and read back.
   adb shell appops set $PKG RECORD_AUDIO allow || log "APPOP FAILED app"
   adb shell appops set com.tarteelak.fakerecognizer RECORD_AUDIO allow || log "APPOP FAILED standin"
   adb shell dumpsys package com.tarteelak.fakerecognizer | grep -A1 "android.permission.RECORD_AUDIO" | head -3 | tee -a "$ART/record-audio-state.txt"
   adb shell dumpsys package $PKG | grep -A1 "RECORD_AUDIO:" | head -4 | tee -a "$ART/record-audio-state.txt"
   { echo "appop app: $(adb shell appops get $PKG RECORD_AUDIO | tr -d '\r')"; echo "appop standin: $(adb shell appops get com.tarteelak.fakerecognizer RECORD_AUDIO | tr -d '\r')"; } | tee -a "$ART/record-audio-state.txt"
+
+  # Pass 1, stills. No screenrecord here: on this image screencap returns a stale
+  # frame while screenrecord is running, which produced identical pictures for
+  # every turn. Each still is taken when the stand-in logs that its turn landed,
+  # so picture N is tied to turn N and not to a clock.
   adb shell am force-stop $PKG || true
   adb logcat -c || true
-  adb shell screenrecord --time-limit 120 --bit-rate 6000000 --size 720x1560 /sdcard/standin.mp4 &
-  REC2=$!
-  VIDEO2_T0=$(date +%s.%N)
-  sleep 2
   adb shell am start -W -n $PKG/$ACT || true
   sleep 8
   shot 20-standin-home
@@ -429,10 +427,17 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   shot 23-standin-session-start
   dumpxml 23-standin-session-start
   texts
-  VIDEO2_T1=$(date +%s.%N)
-  for i in $(seq 1 13); do
-    sleep 2
-    shot "24-standin-t$(( i * 2 ))s"
+  for want in 1 2 3 4 5; do
+    landed=no
+    for i in $(seq 1 25); do
+      if adb logcat -d -s FakeRecognizer:I 2>/dev/null | grep -q "turn=$want "; then landed=yes; break; fi
+      sleep 1
+    done
+    sleep 1
+    log "stand-in turn $want landed=$landed"
+    shot "24-standin-turn$want"
+    dumpxml "24-standin-turn$want"
+    texts
   done
   dumpxml 24-standin-late
   texts
@@ -442,6 +447,21 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   tap "إيقاف التسميع" || true
   sleep 4
   shot 25-standin-stopped
+
+  # Pass 2, the same session recorded, for the moving picture. Stills are not
+  # taken while this runs.
+  adb shell am force-stop $PKG || true
+  sleep 2
+  adb shell screenrecord --time-limit 100 --bit-rate 6000000 --size 720x1560 /sdcard/standin.mp4 &
+  REC2=$!
+  VIDEO2_T0=$(date +%s.%N)
+  sleep 2
+  adb shell am start -W -n $PKG/$ACT || true
+  sleep 8
+  open_reader
+  start_tasmee 26-standin-video-scope
+  VIDEO2_T1=$(date +%s.%N)
+  sleep 40
   adb shell pkill -INT screenrecord 2>/dev/null || true
   sleep 4
   kill $REC2 2>/dev/null || true
