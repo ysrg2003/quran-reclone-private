@@ -119,10 +119,15 @@ internal fun ImmersiveReader(
             }
         },
     ) {
+        // The top bar is drawn over this column, so without a matching inset the page's
+        // first band (the surah header) sits under the bar and reads as sliced. The bar's
+        // own height is measured here and reserved while it is shown.
+        var topBarPx by remember { mutableStateOf(0) }
         Column(
             Modifier.fillMaxSize()
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { toggle() }
                 .verticalScroll(scroll)
+                .padding(top = if (barsVisible && topBarPx > 0) with(LocalDensity.current) { topBarPx.toDp() } else 0.dp)
                 .padding(horizontal = 2.dp),
         ) {
             // Tasmee/hide/results use the same word view as the memorization section, so colours, hide-ayahs,
@@ -324,7 +329,8 @@ internal fun ImmersiveReader(
         if (barsVisible) {
             Surface(
                 color = LocalAppearance.current.primary.copy(alpha = 0.95f), contentColor = Color.White,
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding(),
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()
+                    .onGloballyPositioned { topBarPx = it.size.height },
             ) {
                 Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
