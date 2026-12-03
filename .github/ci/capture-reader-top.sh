@@ -43,10 +43,27 @@ run_case() {
   adb install -r "$apk" || { log "INSTALL FAILED $label"; return 1; }
   adb shell pm grant $PKG android.permission.RECORD_AUDIO >/dev/null 2>&1 || true
   adb shell am start -W -n $PKG/$ACT >/dev/null 2>&1 || true
+  sleep 12
+  # First launch puts a word-audio prompt over the list. Wait for it, then dismiss it, up to 40 s.
+  local p=0
+  while [ "$p" -lt 40 ]; do
+    if has_text "تنزيل صوت الكلمات"; then
+      log "word-audio prompt up, dismissing with لاحقًا"
+      tap "لاحقًا" || true
+      sleep 3
+      if has_text "تنزيل صوت الكلمات"; then log "prompt still up, tapping again"; adb shell input tap 458 1061 >/dev/null 2>&1; sleep 3; fi
+      if ! has_text "تنزيل صوت الكلمات"; then log "prompt gone"; break; fi
+    fi
+    sleep 4; p=$((p+4))
+  done
+  # The surah list must be reachable before anything else is tapped.
+  local l=0
+  while [ "$l" -lt 40 ]; do
+    if has_text "اختر السورة"; then log "surah list up"; break; fi
+    sleep 4; l=$((l+4))
+  done
+  tap "فتح" || true
   sleep 10
-  if has_text "تنزيل صوت الكلمات"; then log "word-audio prompt, dismissing"; tap "لاحقًا" || true; sleep 3; fi
-  tap "فتح" || tap "سورة الفاتحة" || true
-  sleep 8
   if has_text "Got it"; then tap "Got it" || true; sleep 2; fi
   local waited=0
   while [ "$waited" -lt 90 ]; do
