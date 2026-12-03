@@ -51,6 +51,7 @@ jobs:
         # falls back to the debug signing config when RECLONE_KS is absent, which
         # installs fine on the emulator.
         env:
+          RECLONE_APP_ID: "com.tarteelak"
           RECLONE_ID_SUFFIX: ""
           RECLONE_APP_LABEL: "ترتيلك: اقرأ وارتق ورتل"
         run: |
