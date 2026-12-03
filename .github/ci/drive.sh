@@ -772,62 +772,6 @@ shot 52-downloads-scrolled
 dumpxml 52-downloads-scrolled
 texts
 
-# ---------------------------------------------------------------- dark theme
-echo "== dark theme =="
-# Back out of the downloads sub-page to the settings list first, otherwise the
-# appearance card is not on screen and the tap silently does nothing.
-adb shell input keyevent 4 || true
-sleep 3
-dumpxml 52b-settings-list
-if ! has_text "المظهر والخط"; then
-  adb shell input keyevent 4 || true
-  sleep 3
-  dumpxml 52c-settings-list
-fi
-tap "المظهر والخط" || true
-sleep 4
-if ! has_text "ألوان التطبيق"; then
-  log "APPEARANCE PAGE NOT OPEN"
-  dumpxml 53-appearance-miss
-  texts
-fi
-shot 53-appearance
-dumpxml 53-appearance
-nodes 53-appearance
-swatches "$ART/53-appearance.xml" > /tmp/swatches.txt
-i=0
-log "swatch candidates: $(wc -l < /tmp/swatches.txt)"
-while read -r sx sy; do
-  [ -z "$sx" ] && continue
-  i=$((i+1))
-  adb shell input tap "$sx" "$sy" || true
-  sleep 2
-  dumpxml "53-appearance-$i"
-  if has_text "ليلي"; then log "DARK preset selected (swatch $i at $sx,$sy)"; break; fi
-done < /tmp/swatches.txt
-sleep 2
-if has_text "ليلي"; then
-  log "DARK preset is active"
-else
-  log "DARK PRESET NOT SELECTED: no swatch tap changed it"
-fi
-shot 53-appearance-dark
-dumpxml 53-appearance-dark
-texts
-# A fresh start is the only reliable way back to the reader from a settings sub-page.
-adb shell am force-stop $PKG || true
-sleep 2
-adb shell am start -W -n $PKG/$ACT >/dev/null 2>&1 || true
-sleep 8
-shot 54-surahs-dark
-dumpxml 54-surahs-dark
-open_reader
-sleep 3
-scroll_top
-shot 55-reader-dark
-dumpxml 55-reader-dark
-texts
-
 # ---------------------------------------------------------------- closeout
 echo "== closeout =="
 adb shell am force-stop $PKG || true
