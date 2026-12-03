@@ -248,14 +248,50 @@ start_tasmee() {
   fi
 }
 
-mux() { # mux <video-in> <offset-seconds> <video-out>
+probe_stats() { # probe_stats <file>: one line of duration, fps, frames, size
+  local d f n w h
+  d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" 2>/dev/null)
+  f=$(ffprobe -v error -select_streams v:0 -show_entries stream=avg_frame_rate -of csv=p=0 "$1" 2>/dev/null)
+  n=$(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=nb_read_frames -of csv=p=0 "$1" 2>/dev/null)
+  w=$(ffprobe -v error -select_streams v:0 -show_entries stream=width -of csv=p=0 "$1" 2>/dev/null)
+  h=$(ffprobe -v error -select_streams v:0 -show_entries stream=height -of csv=p=0 "$1" 2>/dev/null)
+  echo "duration=${d}s fps=${f} frames=${n} size=${w}x${h}"
+}
+
+# The emulator's screenrecord writes variable-rate frames: a still screen emits almost
+# none, so the file reports ~2 fps. Re-encode to a constant 25 fps timeline so the
+# delivered file plays at 25 fps and its frame count matches its duration.
+cfr25() { # cfr25 <video-in> <video-out>
+  if [ -s "$1" ]; then
+    ffmpeg -v error -y -i "$1" -vf "fps=25" -c:v libx264 -preset veryfast -crf 20 \
+      -pix_fmt yuv420p -an -movflags +faststart "$2" \
+      && log "cfr25 $2 $(probe_stats "$2")" || log "CFR FAILED $2"
+  else
+    log "no video to convert for $2"
+  fi
+}
+
+# The recitation take under the tasmee clip only: it starts where the tasmee starts and
+# is padded with silence so the audio stream ends with the video stream.
+mux_take() { # mux_take <video-in> <offset-seconds> <video-out>
   if [ -s "$1" ] && [ -f "$TAKE" ]; then
+    local dur
+    dur=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" 2>/dev/null)
     ffmpeg -v error -y -i "$1" -itsoffset "$2" -i "$TAKE" \
-      -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k "$3" \
-      && log "muxed $3 at ${2}s" || log "MUX FAILED $3"
+      -map 0:v -map 1:a -c:v copy -c:a aac -b:a 128k -af apad -t "$dur" "$3" \
+      && log "take muxed into $3 from ${2}s, padded to ${dur}s $(probe_stats "$3")" || log "MUX FAILED $3"
   else
     log "nothing to mux for $3"
   fi
+}
+
+# Objective motion check: mean luma difference between frames sampled one second apart.
+# A slideshow of repeated stills logs zeros here.
+motion_check() { # motion_check <file>
+  ffmpeg -v error -i "$1" -vf "fps=1,tblend=all_mode=difference,signalstats,metadata=print:file=-" -f null - 2>/dev/null \
+    | grep -o "YAVG=[0-9.]*" | cut -d= -f2 \
+    | awk 'BEGIN{n=0;s=0;mn=1e9;z=0} {v=$1+0; n++; s+=v; if(v<mn)mn=v; if(v<0.5)z++} END{if(n==0){print "motion: no samples"; exit} printf "motion: %d one-second pairs, mean YAVG %.2f, min %.2f, near-static pairs %d\n", n, s/n, mn, z}' \
+    | tee -a "$ART/video-stats.txt"
 }
 
 # ---------------------------------------------------------------- probe
@@ -408,14 +444,30 @@ sleep 4
 shot 12-live-stopped
 dumpxml 12-live-stopped
 
+# A short animated passage at the end of the tour: it gives the recording real
+# motion, and its frame count over its own window is the frame rate this emulator
+# can actually hold, measured rather than guessed.
+echo "== animated page scroll =="
+MOTION_T0=$(date +%s.%N)
+for i in 1 2 3 4 5 6; do adb shell input swipe 540 1700 540 500 350 || true; sleep 1; done
+for i in 1 2 3 4 5 6; do adb shell input swipe 540 500 540 1700 350 || true; sleep 1; done
+MOTION_T1=$(date +%s.%N)
+echo "motion window ${MOTION_T0}..${MOTION_T1}" > "$ART/motion-window.txt"
+
 adb shell pkill -INT screenrecord 2>/dev/null || true
 sleep 4
 kill $REC 2>/dev/null || true
 sleep 1
-adb pull /sdcard/tour.mp4 "$ART/00-tour-from-app-icon.mp4" >/dev/null 2>&1 || log "screenrecord missing"
-OFFSET=$(python3 -c "print(round($VIDEO_T1 - $VIDEO_T0, 3))")
-echo "audio starts at ${OFFSET}s into 00-tour-from-app-icon.mp4" > "$ART/audio-offset.txt"
-mux "$ART/00-tour-from-app-icon.mp4" "$OFFSET" "$ART/00-tour-with-sound.mp4"
+adb pull /sdcard/tour.mp4 "$ART/00-tour-raw.mp4" >/dev/null 2>&1 || log "screenrecord missing"
+log "raw tour $(probe_stats "$ART/00-tour-raw.mp4")"
+M0=$(python3 -c "print(round($MOTION_T0 - $VIDEO_T0, 3))")
+M1=$(python3 -c "print(round($MOTION_T1 - $VIDEO_T0, 3))")
+MF=$(ffprobe -v error -select_streams v:0 -read_intervals "${M0}%${M1}" -show_entries frame=pts_time -of csv=p=0 "$ART/00-tour-raw.mp4" 2>/dev/null | wc -l)
+MD=$(python3 -c "print(round($M1 - $M0, 3))")
+python3 -c "print('animated window %.2fs, %d frames, %.1f fps' % ($MD, $MF, ($MF/$MD if $MD else 0)))" | tee -a "$ART/video-stats.txt"
+# The full tour ships silent: a 24 s recitation under a two-minute tour is a broken file.
+cfr25 "$ART/00-tour-raw.mp4" "$ART/00-tour.mp4"
+motion_check "$ART/00-tour.mp4"
 
 # ---------------------------------------------------------------- stand-in recogniser
 if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.apk ]; then
@@ -496,10 +548,13 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   sleep 4
   kill $REC2 2>/dev/null || true
   sleep 1
-  adb pull /sdcard/standin.mp4 "$ART/20-standin-tour.mp4" >/dev/null 2>&1 || log "standin recording missing"
+  adb pull /sdcard/standin.mp4 "$ART/20-standin-raw.mp4" >/dev/null 2>&1 || log "standin recording missing"
+  log "raw standin $(probe_stats "$ART/20-standin-raw.mp4")"
+  cfr25 "$ART/20-standin-raw.mp4" "$ART/20-standin-tour.mp4"
   OFFSET2=$(python3 -c "print(round($VIDEO2_T1 - $VIDEO2_T0, 3))")
-  echo "audio starts at ${OFFSET2}s into 20-standin-tour.mp4" >> "$ART/audio-offset.txt"
-  mux "$ART/20-standin-tour.mp4" "$OFFSET2" "$ART/20-standin-tour-with-sound.mp4"
+  echo "take starts at ${OFFSET2}s into 20-standin-tour.mp4" >> "$ART/audio-offset.txt"
+  mux_take "$ART/20-standin-tour.mp4" "$OFFSET2" "$ART/21-tasmee-with-sound.mp4"
+  motion_check "$ART/21-tasmee-with-sound.mp4"
 fi
 
 # ---------------------------------------------------------------- offline behaviour
