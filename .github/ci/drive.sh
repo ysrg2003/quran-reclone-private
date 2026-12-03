@@ -193,6 +193,12 @@ open_reader() {
 
 start_tasmee() {
   dismiss_tooltip
+  # The reader hides its bars after any action; a tap on the page brings them back.
+  if ! has_text "بدء التسميع"; then
+    log "bars hidden, tapping the page to bring them back"
+    adb shell input tap 540 1200 || true
+    sleep 3
+  fi
   tap "بدء التسميع" || true
   sleep 4
   dumpxml "$1-scope"

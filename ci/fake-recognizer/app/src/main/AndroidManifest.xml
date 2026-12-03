@@ -4,10 +4,13 @@
     <application
         android:allowBackup="false"
         android:label="Stand-in recognition service">
+        <!-- No android:permission here on purpose. Declaring RECOGNIZE_SPEECH on
+             the service means the *client* must hold it, and the app does not,
+             so the binding was refused and SpeechRecognizer reported error 9
+             (ERROR_INSUFFICIENT_PERMISSIONS) instead of ever reaching us. -->
         <service
             android:name=".FakeRecognitionService"
-            android:exported="true"
-            android:permission="android.permission.RECOGNIZE_SPEECH">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.speech.RecognitionService" />
             </intent-filter>
