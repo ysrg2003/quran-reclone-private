@@ -1,7 +1,8 @@
 name: capture-tafsir-lines
 
-# Candidate 2: builds the APK and captures the tafsir screen where an ayah is covered by a neighbour and where the
-# book has no tafsir for it. Nothing is released.
+# Candidate 2/3/4: builds the APK and captures the tafsir screen where an ayah is covered by a neighbour and where the
+# book has no tafsir for it. Nothing is released. The build here has no content key, so the owner's host answers 403 and
+# the capture exercises the api.quran.com fallback.
 
 on:
   workflow_dispatch:
@@ -9,6 +10,7 @@ on:
     branches:
       - candidate-2-1.0.11
       - candidate-3-1.0.11
+      - candidate-4-1.0.11
     paths:
       - '.github/workflows/capture-tafsir-lines.yml'
       - '.github/ci/capture-tafsir-lines.sh'
@@ -49,6 +51,12 @@ jobs:
           cp app/build/outputs/apk/online/release/app-online-release.apk apk/candidate.apk
           sha256sum apk/candidate.apk
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging apk/candidate.apk | grep -E "^package:|application-label:" | head -2
+      - name: Show that the host refuses this keyless build (the 403 the fallback must survive)
+        run: |
+          host=$(curl -s -o /dev/null -w '%{http_code}' -H 'User-Agent: tarteelak-ci' "$RECLONE_CONTENT_URL/tafsir/16/86.json" || true)
+          api=$(curl -s -o /dev/null -w '%{http_code}' -H 'User-Agent: tarteelak-ci' 'https://api.quran.com/api/v4/tafsirs/16/by_chapter/86?per_page=300' || true)
+          echo "content host without key: HTTP $host"
+          echo "api.quran.com: HTTP $api"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

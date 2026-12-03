@@ -111,9 +111,19 @@ object Tafsir {
     fun url(book: Int, surah: Int, ayah: Int) = "$baseUrl/tafsirs/$book/by_ayah/$surah:$ayah"
     fun chapterUrl(book: Int, surah: Int) = "$baseUrl/tafsirs/$book/by_chapter/$surah?per_page=300"
 
+    /**
+     * Set when the content host refuses this build (401/403, which is what a build without the key gets) or cannot be reached.
+     * The Quran.Foundation API then serves the tafsir instead of the host, so the reading page still shows text.
+     */
+    @Volatile private var backendDown = false
+
     /** One request for a whole surah. Entries with text become per-ayah cache files (verses = that ayah only; group members are resolved by [downloadSurah] with single-ayah requests). Returns entries written, or -1 on failure. */
     fun fetchChapter(dir: File, book: Int, surah: Int): Int {
-        if (ContentBackend.enabled) return fetchChapterBackend(dir, book, surah)
+        if (ContentBackend.enabled && !backendDown) {
+            val n = fetchChapterBackend(dir, book, surah)
+            if (n >= 0) return n
+            if (!backendDown) return -1 // the host answered but has no file for this surah yet: unchanged behaviour
+        }
         val c = URI(chapterUrl(book, surah)).toURL().openConnection() as HttpURLConnection
         return try {
             c.connectTimeout = 8000; c.readTimeout = 20000; c.setRequestProperty("Accept", "application/json")
@@ -137,7 +147,9 @@ object Tafsir {
         val c = ContentBackend.openConnection(ContentBackend.tafsirUrl(book, surah))
         return try {
             c.connectTimeout = 8000; c.readTimeout = 20000
-            if (c.responseCode != 200) return -1
+            val code = c.responseCode
+            if (code == 401 || code == 403) { backendDown = true; return -1 } // no key in this build, or the key is not accepted
+            if (code != 200) return -1
             val rows = ContentBackend.parseTafsirRows(c.inputStream.bufferedReader().use { it.readText() })
             dir.mkdirs(); var n = 0
             for (row in rows) for ((a, content) in ContentBackend.rowToCacheFiles(row)) {
@@ -146,7 +158,7 @@ object Tafsir {
                 f.writeText(content); n++
             }
             File(dir, "c${book}_$surah.done").writeText("1"); n
-        } catch (e: Exception) { -1 } finally { c.disconnect() }
+        } catch (e: Exception) { backendDown = true; -1 } finally { c.disconnect() }
     }
 
     /**
@@ -183,7 +195,7 @@ object Tafsir {
 
     /** Fetch the archives that cover the not-yet-complete surahs of [surahs]. Failures are ignored here: the per-surah download that follows fills any gap. */
     fun prefetchPacks(dir: File, book: Int, surahs: Collection<Int>, cancelled: () -> Boolean, networkOk: () -> Boolean, requests: java.util.concurrent.atomic.AtomicInteger? = null) {
-        if (!ContentBackend.enabled) return
+        if (!ContentBackend.enabled || backendDown) return
         for (pack in surahs.map { ContentBackend.tafsirPackIndex(it) }.filter { it > 0 }.distinct().sorted()) {
             if (cancelled() || !networkOk()) return
             if (ContentBackend.TAFSIR_PACKS[pack - 1].all { File(dir, "c${book}_$it.done").isFile }) continue
@@ -267,9 +279,10 @@ object Tafsir {
         refreshStale(cacheDir)
         val f = cacheDir?.let { File(it, "t${book}_${surah}_$ayah.json") }
         if (f != null && f.isFile) runCatching { return if (f.readText() == "ABSENT") TafsirResult.Absent else parse(f.readText()) }
-        if (ContentBackend.enabled) {
+        if (ContentBackend.enabled && !backendDown) {
             if (cacheDir == null) return TafsirResult.Failed
-            if (!File(cacheDir, "c${book}_$surah.done").isFile && fetchChapterBackend(cacheDir, book, surah) < 0) return TafsirResult.Failed
+            if (!File(cacheDir, "c${book}_$surah.done").isFile && fetchChapter(cacheDir, book, surah) < 0) return TafsirResult.Failed
+            if (backendDown) return fetch(cacheDir, book, surah, ayah) // the host refused: ask the API for this ayah, do not store ABSENT
             if (f != null && f.isFile) runCatching { return parse(f.readText()) }
             f?.writeText("ABSENT")
             return TafsirResult.Absent
