@@ -16,7 +16,8 @@ His designation: this build is approved release 013, it works and needs no chang
 
 ## Source
 - Repo ysrg2003/tarteelak, branch tafsir-v06, commit dc42a621ab32dd54fed4b3db2412e472f90cc817 (the commit that carries the 1.0.10 source changes).
-- No tag and no public release page for 013 yet. The owner may want one like 1.0.9 had; that is his decision and is left open.
+- Public release page: https://github.com/ysrg2003/tarteelak/releases/tag/tarteelak-v1.0.10 - this is the 1.0.10 release itself, not a copy of it. The owner sent this link himself (Telegram 53782594, 3 Dec 2026) and asked for it to be marked as approved release 013 in place instead of creating a duplicate. The release title is now "approved-013 (Tarteelak 1.0.10)" and its body carries the approval note below. The tag name, the commit it points at and the asset are unchanged: asset Tarteelak-1.0.10.apk, sha256 ecebe60bd1479801a862cdedccac93b0c7d5021997b429513a28872d65065046, 6,332,934 bytes, re-checked from the release API after the title and body edit.
+- His note on this release, in English as relayed: "works 100%, needs no changes". In his own words from the earlier message: "اعتمد اخر نسخة برقم 013 مع ملاحظة شغالة 100% ولا تحتاج الى اي تغييرات ، وقم بالتوثيق".
 - Drive copy: https://drive.google.com/file/d/1wbF0iiWqVunlYZRDH5ZS-CnZ7lM8XDop/view
 - The GitHub pre-release test-1.0.10 carries the same APK as a test asset.
 - Unit suite at build time: 420 tests, 0 failures, 6 skipped.
