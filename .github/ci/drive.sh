@@ -159,6 +159,9 @@ log "recogniser mode=$MODE"
 # ---------------------------------------------------------------- video starts at the icon
 echo "== one continuous recording, starting at the app icon =="
 adb shell input keyevent 3 || true
+sleep 2
+# The app was just installed, so open the drawer and start from its icon.
+adb shell input swipe 540 1900 540 700 300 || true
 sleep 3
 shot 00-launcher-app-icon
 dumpxml 00-launcher-app-icon
@@ -166,7 +169,7 @@ adb shell screenrecord --time-limit 170 --bit-rate 6000000 --size 720x1560 /sdca
 REC=$!
 VIDEO_T0=$(date +%s.%N)
 sleep 2
-adb shell am start -W -n $PKG/$ACT || true
+tap "ترتيلك" || adb shell am start -W -n $PKG/$ACT || true
 
 echo "== first launch: setup screen and its one-time line =="
 sleep 4

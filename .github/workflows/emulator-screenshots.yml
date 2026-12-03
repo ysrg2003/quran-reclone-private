@@ -54,14 +54,19 @@ jobs:
 
       - name: Build the tasmee take and start a virtual microphone
         run: |
-          set -eux
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg pulseaudio pulseaudio-utils
+          # Nothing in this step may abort the run: if the microphone path cannot
+          # be set up, the capture still happens and says so.
+          set -ux
+          export DEBIAN_FRONTEND=noninteractive
+          timeout 300 sudo -E apt-get update -qq || echo "APT UPDATE FAILED"
+          timeout 300 sudo -E apt-get install -y -qq --no-install-recommends ffmpeg pulseaudio pulseaudio-utils || echo "APT INSTALL FAILED"
+          command -v ffmpeg || echo "NO FFMPEG"
+          command -v paplay || echo "NO PAPLAY"
           mkdir -p audio
           # Al-Husary, the reciter the app itself streams from. Fetched at run time
           # and never committed: nothing licensed goes into the repository.
           for a in 001001 001002 001003 001004; do
-            curl -fsSL -o "audio/$a.mp3" "https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/$a.mp3"
+            curl -fsSL --max-time 90 -o "audio/$a.mp3" "https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/$a.mp3" || echo "DOWNLOAD FAILED $a"
           done
           for a in 001001 001002 001003 001004; do
             printf '%s ' "$a"; ffprobe -v error -show_entries format=duration -of csv=p=0 "audio/$a.mp3"
@@ -78,20 +83,20 @@ jobs:
                              [3:a]aresample=44100,aformat=channel_layouts=mono[a3]; \
                              anullsrc=r=44100:cl=mono,atrim=0:1.2,asplit=3[g1][g2][g3]; \
                              [a0][g1][a1][g2][a2][g3][a3]concat=n=7:v=0:a=1[out]" \
-            -map "[out]" -ac 1 -ar 44100 audio/tasmee-take.wav
-          ffprobe -v error -show_entries format=duration -of csv=p=0 audio/tasmee-take.wav
+            -map "[out]" -ac 1 -ar 44100 audio/tasmee-take.wav || echo "TAKE BUILD FAILED"
+          ffprobe -v error -show_entries format=duration -of csv=p=0 audio/tasmee-take.wav || true
           # Software-only PulseAudio: a null sink we play into, remapped to a
           # source, which becomes the machine's microphone.
           export XDG_RUNTIME_DIR=/tmp/pa-runtime
           mkdir -p "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
-          pulseaudio --daemonize=yes --exit-idle-time=-1 --disallow-exit --log-target=file:/tmp/pulse.log || true
+          timeout 25 pulseaudio --daemonize=yes --exit-idle-time=-1 --log-target=file:/tmp/pulse.log || true
           sleep 3
-          pactl info || true
-          pactl load-module module-null-sink sink_name=vsink sink_properties=device.description=vsink || true
-          pactl load-module module-remap-source master=vsink.monitor source_name=vmic source_properties=device.description=vmic || true
-          pactl set-default-source vmic || true
-          pactl list short sinks || true
-          pactl list short sources || true
+          timeout 10 pactl info || true
+          timeout 10 pactl load-module module-null-sink sink_name=vsink sink_properties=device.description=vsink || true
+          timeout 10 pactl load-module module-remap-source master=vsink.monitor source_name=vmic source_properties=device.description=vmic || true
+          timeout 10 pactl set-default-source vmic || true
+          timeout 10 pactl list short sinks || true
+          timeout 10 pactl list short sources || true
           echo "XDG_RUNTIME_DIR=$XDG_RUNTIME_DIR" >> "$GITHUB_ENV"
           echo "--- emulator audio options on this runner ---" | tee audio/emulator-audio-help.txt
           "$ANDROID_SDK_ROOT/emulator/emulator" -help 2>&1 | grep -i -E 'audio|mic' | tee -a audio/emulator-audio-help.txt || true
