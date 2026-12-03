@@ -547,6 +547,37 @@ texts
 adb shell input keyevent 4 || true
 sleep 3
 
+# ---------------------------------------------------------------- grouped ayah tafsir
+echo "== tafsir for a grouped ayah (2:48 on page 7) =="
+# 2:48 is on page 7, but a page fetch of book 16 returns no entry for it: the API
+# groups it with the ayah before. The app asks by_ayah, so this checks at runtime
+# that a grouped member still shows its tafsir instead of an empty row.
+adb shell input tap 540 1200 || true   # bars back after the panel closed
+sleep 3
+for i in 1 2 3 4 5 6; do tap "الصفحة التالية" || true; sleep 2; done
+sleep 3
+scroll_top
+shot 42-page7
+dumpxml 42-page7
+texts
+press_at 540 900
+sleep 3
+shot 42b-page7-circle
+dumpxml 42b-page7-circle
+nodes 42b-page7-circle
+tap "التفسير" || true
+sleep 8
+shot 43-grouped-tafsir-top
+dumpxml 43-grouped-tafsir-top
+texts
+for i in 1 2 3 4 5; do adb shell input swipe 540 1800 540 700 300 || true; sleep 1; done
+sleep 2
+shot 44-grouped-tafsir-bottom
+dumpxml 44-grouped-tafsir-bottom
+texts
+adb shell input keyevent 4 || true
+sleep 3
+
 # ---------------------------------------------------------------- settings and downloads
 echo "== settings and download sizes =="
 tap "خروج من ملء الشاشة" || adb shell input keyevent 4 || true
