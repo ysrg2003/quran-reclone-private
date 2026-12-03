@@ -346,7 +346,7 @@ adb shell input swipe 540 1900 540 700 300 || true
 sleep 3
 shot 00-launcher-app-icon
 dumpxml 00-launcher-app-icon
-adb shell screenrecord --time-limit 170 --bit-rate 6000000 --size 720x1560 /sdcard/tour.mp4 &
+adb shell screenrecord --time-limit 170 --bit-rate 4000000 --size 720x1560 /sdcard/tour.mp4 &
 REC=$!
 VIDEO_T0=$(date +%s.%N)
 sleep 2
@@ -534,13 +534,15 @@ if { [ "$MODE" = "standin" ] || [ "$MODE" = "both" ]; } && [ -f fake-recognizer.
   # taken while this runs.
   adb shell am force-stop $PKG || true
   sleep 2
-  adb shell screenrecord --time-limit 100 --bit-rate 6000000 --size 720x1560 /sdcard/standin.mp4 &
-  REC2=$!
-  VIDEO2_T0=$(date +%s.%N)
-  sleep 2
   adb shell am start -W -n $PKG/$ACT || true
   sleep 8
   open_reader
+  # Record the tasmee itself, not the navigation before it: the clip has to open on
+  # the tasmee so the recitation take starts near its beginning.
+  adb shell screenrecord --time-limit 100 --bit-rate 4000000 --size 720x1560 /sdcard/standin.mp4 &
+  REC2=$!
+  VIDEO2_T0=$(date +%s.%N)
+  sleep 2
   start_tasmee 26-standin-video-scope
   VIDEO2_T1=$(date +%s.%N)
   sleep 40
