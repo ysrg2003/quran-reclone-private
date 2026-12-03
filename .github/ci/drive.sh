@@ -84,7 +84,10 @@ for node in exact + contains:
     if len(nums) == 4:
         x = (int(nums[0]) + int(nums[2])) // 2
         y = (int(nums[1]) + int(nums[3])) // 2
-        subprocess.run(['adb', 'shell', 'input', 'tap', str(x), str(y)], check=False)
+        # A press long enough to survive into the recording: with show_touches on the
+        # marker only exists while the finger is down, and this emulator writes a frame
+        # about every half second, so an instant tap left no visible marker at all.
+        subprocess.run(['adb', 'shell', 'input', 'swipe', str(x), str(y), str(x), str(y), '350'], check=False)
         print('TAPPED', label, x, y, 'exact' if node in exact else 'substring'); sys.exit(0)
 print('NOT FOUND', label)
 seen = []
@@ -373,11 +376,24 @@ log "recogniser mode=$MODE"
 echo "== one continuous recording, starting at the app icon =="
 # Taps must be visible in the delivered video.
 adb shell settings put system show_touches 1 || true
+log "show_touches=$(adb shell settings get system show_touches | tr -d '\r')"
 adb shell input keyevent 3 || true
 sleep 2
-# The app was just installed, so open the drawer and start from its icon.
+# The app was just installed, so open the drawer and start from its icon. Its name is
+# Arabic, so it sorts to the end of the drawer list, past the English apps: page down
+# until the label is really on screen before recording, or the video opens on the drawer
+# and the app gets launched by intent instead of by its icon.
 adb shell input swipe 540 1900 540 700 300 || true
 sleep 3
+ICON_OK=0
+for i in 1 2 3 4 5 6; do
+  if has_text "ترتيلك"; then ICON_OK=1; log "app icon on screen after $i drawer screens"; break; fi
+  adb shell input swipe 540 1700 540 800 300 || true
+  sleep 2
+done
+if [ "$ICON_OK" = "0" ]; then
+  log "app icon not found in the drawer, the tour cannot open on it"
+fi
 shot 00-launcher-app-icon
 dumpxml 00-launcher-app-icon
 adb shell screenrecord --time-limit 170 --bit-rate 4000000 --size 720x1560 /sdcard/tour.mp4 &
