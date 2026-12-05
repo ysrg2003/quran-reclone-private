@@ -18,6 +18,19 @@ Terms, stated plainly: this is third-party timing data derived from a specific r
 
 History: the file was present in approved-010, removed in v11 as part of the licensing cleanup, and restored in v17 by the owner's decision on 1 December 2026 because correction timing regressed without it.
 
+## Word timing data in the pronunciation reference (quran-align) | توقيتات الكلمات في مرجع النطق
+
+`app/src/main/assets/quran/pronunciation_reference.json` carries per-word timings from quran-align by Collin Fair,
+https://github.com/cpfair/quran-align, licensed CC BY 4.0, https://creativecommons.org/licenses/by/4.0/.
+
+Changes made: quran-align's segments are mapped onto this app's word tokens, and six ayahs are reconciled explicitly -
+2:181, 8:6, 13:37, 15:7, 27:20 and 36:22 - because a word splits or merges across their segments. The alignment is
+machine-generated, not human-reviewed. These timings are not from the QUL Husary recording and are not described as
+reviewed. No quran-align code is included in the app, only its timing data.
+
+The author asks to be told when the data is used. That is a courtesy request in the project's README, not a condition of
+the licence.
+
 ## Tafsir | التفاسير
 Provided through the Quran Foundation API, by book and author:
 No tafsir text is bundled in the app. When the app's own content host is configured, tafsir and the page layout are downloaded from it; it is built from Quran Foundation Content Sync and re-synced every 3 days, inside the 7-day limit the Developer Terms set. Tafsir is requested from the Quran Foundation API and kept on the device. Copies older than 7 days are refreshed from the API in the background; if the refresh fails, the old copy stays until it succeeds. The downloaded Quran Foundation page layout follows the same rule.

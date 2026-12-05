@@ -31,3 +31,16 @@ diff the tree by hand.
   applies to your audio."
 - The privacy page served by the content host already said the same thing ("handled by the Android speech recognizer
   service on your device, which may send it to its provider"), so nothing there contradicts the app.
+
+## 4. quran-align credit (CC BY 4.0)
+
+- `app/src/main/assets/quran/pronunciation_reference.json` carries per-word timings from quran-align by Collin Fair,
+  licensed CC BY 4.0. The licence permits shipping them in an APK with attribution, and until now the app carried no
+  attribution at all, so this is a compliance fix, not a courtesy.
+- Added in three places: the credits card in `MainActivity.kt` (one line naming quran-align, Collin Fair and CC BY 4.0),
+  the full wording in `app/src/main/assets/third_party_licenses/CREDITS.md` (new section "Word timing data in the
+  pronunciation reference (quran-align)"), and the corrected row for that file in `docs/THIRD_PARTY_FILES.md`, which
+  previously described it as KFGQPC-derived only.
+- The wording credits the author, links the repository and the licence, and states the changes: segments mapped onto this
+  app's word tokens, six ayahs reconciled (2:181, 8:6, 13:37, 15:7, 27:20, 36:22), machine-generated and not
+  human-reviewed, and not the QUL Husary recording.
