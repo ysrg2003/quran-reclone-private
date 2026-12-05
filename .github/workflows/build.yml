@@ -27,6 +27,10 @@ jobs:
         env:
           KS_B64: ${{ secrets.RECLONE_KS_B64 }}
           RECLONE_KS_PASS: ${{ secrets.RECLONE_KS_PASS }}
+          # The speech-comparison forms are served by our own content host; without these the build has no
+          # base URL and skips the fetch entirely.
+          RECLONE_CONTENT_URL: https://quran-content.pages.dev
+          RECLONE_CONTENT_KEY: ${{ secrets.RECLONE_CONTENT_KEY }}
         run: |
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           export RECLONE_KS="$RUNNER_TEMP/release.jks"
