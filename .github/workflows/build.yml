@@ -2,7 +2,7 @@ name: build-release-apk
 on:
   workflow_dispatch:
   push:
-    branches: [main, forms-check]  # forms-check: temporary branch for the recognizer-forms build, deleted after
+    branches: [main]
     paths-ignore: ['*.md']
 
 jobs:
