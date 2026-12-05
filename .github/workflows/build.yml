@@ -37,6 +37,16 @@ jobs:
           gradle -q --no-daemon -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g" :app:assembleOnlineRelease \
             -x lintVitalOnlineRelease -x lintVitalAnalyzeOnlineRelease -x lintVitalReportOnlineRelease
           rm -f "$RUNNER_TEMP/release.jks"
+      - name: Check the content host accepts this build's key
+        # A keyless build still installs and runs, but its forms fetch gets 403 and the app silently keeps the
+        # weaker table, so the check is here rather than on someone's phone. The key itself is never printed.
+        env:
+          RECLONE_CONTENT_URL: https://quran-content.pages.dev
+          RECLONE_CONTENT_KEY: ${{ secrets.RECLONE_CONTENT_KEY }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "x-tarteelak-key: $RECLONE_CONTENT_KEY" -H 'User-Agent: tarteelak-ci' "$RECLONE_CONTENT_URL/forms/1.json")
+          echo "forms/1.json with the build key: HTTP $code"
+          test "$code" = "200"
       - name: Verify signature and record hashes
         run: |
           APK=app/build/outputs/apk/online/release/app-online-release.apk
