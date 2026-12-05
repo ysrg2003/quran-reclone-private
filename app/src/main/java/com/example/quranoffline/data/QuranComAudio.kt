@@ -61,10 +61,33 @@ object QuranComAudio {
    } finally { runCatching{c.disconnect()} }
   }
  }
+ /**
+  * v25.20: the host's recitation file for the surah already carries every ayah's own URL, so one small file answers
+  * what /recitations/<id>/by_ayah/<key> answered. Null (and the API is asked) when the host is off, the file is not
+  * 200, is not JSON, is for another reciter or surah, or has no URL for this ayah.
+  */
+ private fun hostAyahUrl(surah:Int,ayah:Int):String? {
+  if(!ContentBackend.enabled)return null
+  return try{
+   val c=ContentBackend.openConnection(ContentBackend.recitationUrl(Reciters.currentId,surah))
+   c.connectTimeout=5000;c.readTimeout=8000;c.setRequestProperty("Accept","application/json")
+   try{
+    if(c.responseCode!=200)null else{
+     val o=JSONObject(c.inputStream.bufferedReader().use{it.readText()})
+     if(o.optInt("reciter",-1)!=Reciters.currentId||o.optInt("surah",-1)!=surah)null else{
+      val vs=o.optJSONArray("verses");var url:String?=null
+      if(vs!=null)for(i in 0 until vs.length()){val v=vs.getJSONObject(i);if(v.optInt("verse_number",-1)==ayah){url=v.optJSONObject("audio")?.optString("url","")?.takeIf{it.isNotBlank()};break}}
+      if(url==null)null else media(url,"https://verses.quran.com/")
+     }
+    }
+   }finally{runCatching{c.disconnect()}}
+  }catch(e:Exception){null}
+ }
  /** The Quran Foundation metadata lookup for one ayah. This is the fallback path. */
  fun resolveAyahViaApi(surah:Int,ayah:Int):String {
   require(surah in 1..114&&ayah>0)
   val key="$surah:$ayah"
+  hostAyahUrl(surah,ayah)?.let{return it}
   val root=read("/recitations/${Reciters.currentId}/by_ayah/$key");val rows=root.getJSONArray("audio_files");require(rows.length()==1);val row=rows.getJSONObject(0);require(row.getString("verse_key")==key)
   return media(row.getString("url"),"https://verses.quran.com/")
  }
