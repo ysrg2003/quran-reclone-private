@@ -34,7 +34,6 @@
 | `app/src/main/assets/quran/word_reference_layout.json` | تخطيط 604 صفحة و9048 سطراً |
 | `app/src/main/assets/quran/word_reference_preview*.json` | preview للصفحات 1–5، وعددها 36 آية |
 | `app/src/main/assets/quran/pronunciation_reference.json` | expected spoken tokens وmadd وربط الصوت |
-| `app/src/main/assets/quran/audio_timing/Husary_Murattal.json` | توقيت QUL للحصري: 6236 آية و77430 نافذة canonical |
 | `app/src/main/assets/quran/quran-meta-data.xml` | metadata تنظيم السور والصفحات والأجزاء |
 | `app/src/main/res/font/kfgqpc_hafs_uthmanic_script.ttf` | الخط المرئي المضمّن |
 | `app/src/main/java/.../data/` | repository، matcher، trackers، sessions، audio player |
@@ -108,7 +107,6 @@ python3 scripts/validate_full_quran_assets.py --mp3-dir ../quran-husary-mp3-sour
 python3 scripts/verify_offline_audio_bundle.py
 python3 scripts/audit_husary_audio_boundaries.py \
   --canonical app/src/main/assets/quran/word_reference_ayahs.json \
-  --timing app/src/main/assets/quran/audio_timing/Husary_Murattal.json \
   --mp3-dir ../quran-husary-mp3-source \
   --m4a-dir app/src/offline/assets/quran/audio/husary_aac \
   --json-output docs/HUSARY_AUDIO_BOUNDARY_AUDIT_2026-08-27.json \

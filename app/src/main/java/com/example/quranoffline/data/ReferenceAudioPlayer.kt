@@ -5,8 +5,6 @@ import android.content.res.AssetFileDescriptor
 import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
-import org.json.JSONArray
-import org.json.JSONObject
 
 /** A contiguous reference segment in milliseconds from the selected reciter's ayah audio. */
 data class TimingSegment(
@@ -47,38 +45,13 @@ class ReferenceTimingRepository {
     private val cache = java.util.concurrent.ConcurrentHashMap<String, List<TimingSegment>>()
     private val settled = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
-    /** v17: measured Husary windows bundled in the APK (the approved-010 file), used for correction when Husary is the chosen reciter. */
-    @Volatile private var bundled: Map<String, List<TimingSegment>> = emptyMap()
-
-    /** True when correction should read the bundled Husary file instead of the API rows. */
-    private fun usesBundled(): Boolean = Reciters.currentId == HUSARY_MURATTAL_ID && bundled.isNotEmpty()
-
-    fun loadBundled(context: Context, reciter: String = "Husary_Murattal") {
-        val json = context.assets.open("quran/audio_timing/$reciter.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-        val rows = if (json.trimStart().startsWith("[")) JSONArray(json) else JSONObject(json).getJSONArray("ayahs")
-        bundled = buildMap {
-            for (i in 0 until rows.length()) {
-                val row = rows.getJSONObject(i)
-                val segmentsJson = row.getJSONArray("segments")
-                val segments = buildList(segmentsJson.length()) {
-                    for (j in 0 until segmentsJson.length()) {
-                        val segment = segmentsJson.getJSONArray(j)
-                        add(TimingSegment(segment.getInt(0), segment.getInt(1), segment.getInt(2), segment.getInt(3)))
-                    }
-                }
-                put("${row.getInt("surah")}:${row.getInt("ayah")}", segments)
-            }
-        }
-    }
-
     private fun key(reciterId: Int, surah: Int) = "$reciterId:$surah"
 
     fun forAyah(surah: Int, ayah: Int): List<TimingSegment> =
-        if (usesBundled()) bundled["$surah:$ayah"].orEmpty() else cache["${Reciters.currentId}:$surah:$ayah"].orEmpty()
+        cache["${Reciters.currentId}:$surah:$ayah"].orEmpty()
 
     /** True when this surah was loaded for the current reciter, or a failed attempt is less than 30 s old (no retry loop). */
     fun isSettled(surah: Int, nowMs: Long = System.currentTimeMillis()): Boolean {
-        if (usesBundled()) return true
         val t = settled[key(Reciters.currentId, surah)] ?: return false
         return t == Long.MAX_VALUE || nowMs - t < 30_000L
     }
@@ -89,8 +62,6 @@ class ReferenceTimingRepository {
     }
 
     companion object {
-        /** Quran Foundation catalog id of Mahmoud Khalil Al-Husary, Murattal: the reciter the bundled windows were measured for. */
-        const val HUSARY_MURATTAL_ID = 6
         /**
          * One window per canonical word, in order. The first segment for a word position wins, segments past the last
          * word (ayah marker) are ignored, and a word with no segment takes the gap between its neighbours or, at the

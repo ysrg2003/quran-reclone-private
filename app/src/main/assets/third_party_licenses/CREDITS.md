@@ -9,14 +9,10 @@ Recitations are streamed or downloaded from Quran Foundation audio hosts, except
 Mahmoud Khalil Al-Husary (Murattal and Muallim), Mishari Rashid al-Afasy, Abdur-Rahman as-Sudais, Saud ash-Shuraym, Abu Bakr al-Shatri, Hani ar-Rifai, Mohamed al-Tablawi, AbdulBaset AbdulSamad (Murattal and Mujawwad), Mohamed Siddiq al-Minshawi (Murattal and Mujawwad).
 Downloaded audio stays in the app's private storage and is removed when you delete it.
 
-## Bundled Husary word timings | توقيت كلمات الحصري المضمَّن
-The app bundles one data file: `app/src/main/assets/quran/audio_timing/Husary_Murattal.json` (about 6 MB). It holds pre-measured word timing windows for Mahmoud Khalil Al-Husary's ayah-by-ayah Murattal recording. It is used only when Husary is the chosen reciter and only to play a correction (tasmi') clip of exactly one word; for any other reciter the timings come from the Quran Foundation API, and playback highlighting always uses the API rows.
+## Husary word timings | توقيت كلمات الحصري
+The app bundles no word-timing file. Husary's word timings are Quran Foundation's own segments for recitation 6, read at run time from the content host (one file per surah) and from the Quran Foundation API as the fallback, the same path as every other reciter. The Husary ayah audio the app plays is streamed or downloaded from https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/, which is the audio those segments describe.
 
-Where it came from: built by the app owner from the Quranic Universal Library (QUL, https://qul.tarteel.ai), recitation resource 112, recitation id 20, segments endpoint https://qul.tarteel.ai/api/v1/audio/ayah_segments/20. QUL publishes that recording with its own audio at https://audio-cdn.tarteel.ai/quran/husary, and the app does not use that audio. At run time the Husary ayah audio the app plays is streamed or downloaded from https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/. Those fields are recorded inside the file itself, so future work can trace it without guessing.
-
-Terms, stated plainly: this is third-party timing data derived from a specific recording. It is not Quran Foundation Content and is not covered by the Quran Foundation Developer Terms. QUL and Tarteel make it publicly available, and QUL's page for resource 112 states that its licence is not yet confirmed; the app credits both here. Rights in the recording itself belong to the reciter and the publisher; the app does not rehost the audio, it streams or downloads it from mirrors.quranicaudio.com. No written permission specific to this app has been obtained from QUL or Tarteel. If either asks for the file to be removed, delete it and correction falls back to the API rows.
-
-History: the file was present in approved-010, removed in v11 as part of the licensing cleanup, and restored in v17 by the owner's decision on 1 December 2026 because correction timing regressed without it.
+History: a timing file derived from the Quranic Universal Library (QUL, https://qul.tarteel.ai, resource 112, recitation id 20) was bundled from approved-010, removed in v11, restored in v17, and removed again in copy 19 on the owner's decision of 5 December 2026, because QUL states no licence for it and it was measured on a different audio file set. Word clips and highlighting for Husary are unaffected: word clips use Quran Foundation's word-by-word audio, and the windows now come from Quran Foundation's segments for the same recording.
 
 ## Word timing data in the pronunciation reference (quran-align) | توقيتات الكلمات في مرجع النطق
 

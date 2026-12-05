@@ -73,7 +73,7 @@ git diff --check
 
 ## الصوت والمصادر
 
-مصدر التوقيتات هو QUL Husary المقفل في `app/src/main/assets/quran/audio_timing/Husary_Murattal.json`. مصدر URL المستخدم runtime هو `https://audio-cdn.tarteel.ai/quran/husary/{surah:03d}{ayah:03d}.mp3`. تدقيق الحدود الكامل في `docs/HUSARY_AUDIO_BOUNDARY_AUDIT_2026-08-27.md` يصف ما أثبتته metadata وما بقي يحتاج استماعاً أو ASR. مصدر MP3 للتدقيق/التحويل هو `../quran-husary-mp3-source/` خارج repository، بينما M4A فقط تدخل Offline APK. لا تغيّر URL أو reciter لتجاوز anomaly، ولا تحول أداة التنزيل أو وجود CDN إلى إذن إعادة توزيع.
+مصدر التوقيتات هو segments الخاصة بـQuran Foundation للقراءة 6 عبر مضيف المحتوى أولاً ثم API احتياطياً؛ لا ملف توقيت مضمَّن في APK منذ النسخة 19. مصدر URL المستخدم runtime للحصري هو `https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/{surah:03d}{ayah:03d}.mp3`. تدقيق الحدود الكامل في `docs/HUSARY_AUDIO_BOUNDARY_AUDIT_2026-08-27.md` يصف ما أثبتته metadata وما بقي يحتاج استماعاً أو ASR. مصدر MP3 للتدقيق/التحويل هو `../quran-husary-mp3-source/` خارج repository، بينما M4A فقط تدخل Offline APK. لا تغيّر URL أو reciter لتجاوز anomaly، ولا تحول أداة التنزيل أو وجود CDN إلى إذن إعادة توزيع.
 
 ## استكشاف الأخطاء
 

@@ -12,8 +12,7 @@
 | طبقة النطق | `app/src/main/assets/quran/pronunciation_reference.json` | 6236 expected ayah، و`spoken` و`spokenTokens` و`maddPositions` وربط segment | يقرأها `PronunciationReference.load()`؛ لا تحتوي provider output runtime |
 | metadata | `app/src/main/assets/quran/quran-meta-data.xml` | السور والآيات والصفحات والأجزاء والأحزاب والعلامات التنظيمية | Tanzil metadata CC BY بحسب الإشعار؛ لا تستبدل Word canonical |
 | خط KFGQPC | `app/src/main/res/font/kfgqpc_hafs_uthmanic_script.ttf` | الرسم المرئي العثماني | SHA-256 `27a0727ef2f644da13b5b254befb85a7f3539d095a94caaceea2079cf5d7be5a`; EULA/إذن التضمين التجاري غير مثبت |
-| توقيتات QUL | `app/src/main/assets/quran/audio_timing/Husary_Murattal.json` | نوافذ الكلمات والآيات للتصحيح والقراءة | 6236 آية، 77430 نافذة canonical؛ SHA-256 `ea24ab0a10c7d6f595946bbda777e968746684560f738088a83016a464b346d9` |
-| صوت الحصري Online | `https://audio-cdn.tarteel.ai/quran/husary/{surah:03d}{ayah:03d}.mp3` | قراءة وتصحيح Online | استُحضر 2026-08-27؛ CDN لا يثبت وحده ترخيص إعادة التوزيع |
+| صوت الحصري Online | `https://mirrors.quranicaudio.com/everyayah/Husary_64kbps/{surah:03d}{ayah:03d}.mp3` | قراءة وتصحيح Online؛ وهو نفس الملف الذي وُصف بsegments في مضيف المحتوى | CDN لا يثبت وحده ترخيص إعادة التوزيع؛ التطبيق يبث ولا يعيد التوزيع |
 | صوت الحصري Offline | `app/src/offline/assets/quran/audio/husary_aac/*.m4a` | AAC-LC/M4A مشتقة من MP3، داخل Offline APK عند البناء | 6236 ملفاً، `1,274,873,643` bytes بحسب manifest الحالي؛ خارج Git history |
 | manifests | `husary_manifest.json` و`husary_aac_manifest.json` | hash/size للمصدر والمشتق | يعاد توليدها بالـscripts ولا تُعدّل يدوياً |
 | ASR الصوتي | Android `SpeechRecognizer` من النظام | يستخدم في كلا flavorين، وقد يحتاج Internet وفق المزود |
@@ -60,7 +59,6 @@ python3 scripts/validate_full_quran_assets.py --mp3-dir ../quran-husary-mp3-sour
 python3 scripts/verify_offline_audio_bundle.py
 python3 scripts/audit_husary_audio_boundaries.py \
   --canonical app/src/main/assets/quran/word_reference_ayahs.json \
-  --timing app/src/main/assets/quran/audio_timing/Husary_Murattal.json \
   --mp3-dir ../quran-husary-mp3-source \
   --m4a-dir app/src/offline/assets/quran/audio/husary_aac \
   --json-output docs/HUSARY_AUDIO_BOUNDARY_AUDIT_2026-08-27.json \

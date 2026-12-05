@@ -29,7 +29,6 @@ export ANDROID_SDK_ROOT=/home/ubuntu/tools/android-sdk
 | `app/src/main/assets/quran/word_reference_ayahs.json` | النص الحاكم والكلمات و`matchText` | `scripts/validate_word_reference_content.py` |
 | `app/src/main/assets/quran/pronunciation_reference.json` | expected spoken tokens وmadd وبيانات ربط الصوت | اختبارات matcher/حجم 6236 |
 | `app/src/main/assets/quran/word_reference_layout.json` | 604 صفحة ومواضع/أسطر Word | `scripts/validate_word_reference_layout.py` |
-| `app/src/main/assets/quran/audio_timing/Husary_Murattal.json` | توقيت QUL للكلمات والآيات | `scripts/validate_full_quran_assets.py` و`scripts/audit_husary_audio_boundaries.py` |
 | `app/src/main/assets/quran/quran-meta-data.xml` | metadata التنظيمية للسور والآيات والصفحات والأجزاء | `QuranMetadataRepository` |
 | `app/src/main/java/.../data/QuranRepository.kt` | قراءة Word canonical إلى `QuranAyah/QuranWord` | word text tests |
 | `.../PronunciationReference.kt` | قراءة asset pronunciation التفصيلي، لا قراءة provider output | pronunciation tests |
@@ -77,7 +76,7 @@ export ANDROID_SDK_ROOT=/home/ubuntu/tools/android-sdk
 
 ### 5.3 توقيتات وصوت الحصري
 
-`Husary_Murattal.json` ناتج build-time من QUL recitation 20/recitation 112 بحسب script ومثبت على 6236 آية، و77430 نافذة canonical، و77897 segment خام، منها 366 segment غير كلمة محفوظة للتدقيق. لا يعيد runtime تقسيم التوقيتات العادية. عند cue أول/أخير قصير جداً مع فجوة كبيرة، يستخدم `TimingWordMapper` تقديراً edge محدوداً من حدود الجار لتجنب تشغيل الصمت أو tail القصير، ولا يستخدم توقيت Alafasy بديلاً لتسجيل Husary.
+لا يوجد ملف توقيت مضمَّن في APK منذ النسخة 19. توقيتات الحصري تأتي من segments الخاصة بـQuran Foundation للقراءة 6، عبر ملف المضيف `/recitation/6/<surah>.json` أولاً ثم API كاحتياطي، وهو نفس مسار بقية القراء. ملف QUL السابق (recitation 20/112) أُزيل بقرار المالك في 2026-12-05 لأنه بلا ترخيص ومقاس على ملف صوتي مختلف؛ القياسات في `docs/approved-019/APPROVED-019.md`. لا يعيد runtime تقسيم التوقيتات العادية. عند cue أول/أخير قصير جداً مع فجوة كبيرة، يستخدم `TimingWordMapper` تقديراً edge محدوداً من حدود الجار لتجنب تشغيل الصمت أو tail القصير، ولا يستخدم توقيت Alafasy بديلاً لتسجيل Husary.
 
 مجلد MP3 المصدر الخارجي الذي لا يدخل Git ولا APK هو:
 
@@ -154,7 +153,6 @@ python3 scripts/validate_full_quran_assets.py --mp3-dir ../quran-husary-mp3-sour
 python3 scripts/verify_offline_audio_bundle.py
 python3 scripts/audit_husary_audio_boundaries.py \
   --canonical app/src/main/assets/quran/word_reference_ayahs.json \
-  --timing app/src/main/assets/quran/audio_timing/Husary_Murattal.json \
   --mp3-dir ../quran-husary-mp3-source \
   --m4a-dir app/src/offline/assets/quran/audio/husary_aac \
   --json-output docs/HUSARY_AUDIO_BOUNDARY_AUDIT_2026-08-27.json \

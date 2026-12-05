@@ -362,6 +362,10 @@ fatal to the rest of the sync.
 4. Word alignment for the seven ayahs whose word count disagrees: API only (`/verses/by_key?words=true`). The host has no
    per-word text and no word audio paths, so there is nothing to fall back from. See APPROVED-018.md for the measurements.
 
+Husary (reciter 6) uses paths 1 to 3 like every other reciter since copy 19. The QUL timing file that used to override
+path 1 for Husary was removed on 5 December 2026, so its windows now come from `/recitation/6/<surah>.json`, measured on
+the same audio the app plays (`mirrors.quranicaudio.com/everyayah/Husary_64kbps/`). See APPROVED-019.md.
+
 The old API is never removed from any of these paths. The owner's rule is that the old server is always the fallback.
 
 ### When the host answer is treated as a failure

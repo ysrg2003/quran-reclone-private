@@ -29,7 +29,6 @@ for asset in \
   assets/quran/word_reference_preview_layout.json \
   assets/quran/pronunciation_reference.json \
   assets/quran/quran-meta-data.xml \
-  assets/quran/audio_timing/Husary_Murattal.json \
   assets/quran/audio/husary_manifest.json \
   assets/quran/audio/husary_aac_manifest.json \
   assets/quran/audio/husary_aac/001001.m4a \
