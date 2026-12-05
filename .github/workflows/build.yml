@@ -44,6 +44,7 @@ jobs:
           RECLONE_CONTENT_URL: https://quran-content.pages.dev
           RECLONE_CONTENT_KEY: ${{ secrets.RECLONE_CONTENT_KEY }}
         run: |
+          echo "content key length: ${#RECLONE_CONTENT_KEY}"
           code=$(curl -s -o /dev/null -w '%{http_code}' -H "x-tarteelak-key: $RECLONE_CONTENT_KEY" -H 'User-Agent: tarteelak-ci' "$RECLONE_CONTENT_URL/forms/1.json")
           echo "forms/1.json with the build key: HTTP $code"
           test "$code" = "200"
