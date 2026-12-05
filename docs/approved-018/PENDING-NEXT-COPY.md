@@ -19,3 +19,15 @@ re-tagged or reopened. Everything below is already in the tree and will first ap
 
 Add it here, with the reason, so the next copy's record can say what changed since approved-018 without anyone having to
 diff the tree by hand.
+
+## 3. Speech-recognition wording, decided by the owner on 5 Dec 2026
+
+- The credits said "the system engine on your device, and your voice does not pass through our server". The code uses the
+  platform recognizer with no offline preference, so on most phones Google's speech service processes the audio. The
+  first half of that sentence was not true on every device.
+- His decision: state the honest version and do not change the recognizer call site. The credits now say, in Arabic and
+  English, that speech recognition uses the phone's own speech service and that service's privacy policy applies. The
+  English line is: "Speech recognition uses your device's built-in speech service, and that service's own privacy policy
+  applies to your audio."
+- The privacy page served by the content host already said the same thing ("handled by the Android speech recognizer
+  service on your device, which may send it to its provider"), so nothing there contradicts the app.

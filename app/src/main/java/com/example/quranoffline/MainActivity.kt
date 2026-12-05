@@ -2086,7 +2086,9 @@ private fun SettingsScreen(
                         "التفاسير: التفسير الميسر (مجمع الملك فهد)، الجامع لأحكام القرآن للقرطبي، معالم التنزيل للبغوي، التفسير الوسيط للطنطاوي، تفسير القرآن العظيم لابن كثير. تُطلب من Quran Foundation وتُحفظ على جهازك وتُحدَّث كل سبعة أيام.",
                         "صفحات المصحف وتخطيطها: تخطيط 604 صفحات من Quran Foundation، يُنزَّل من مضيف التطبيق الذي يحدّث نسخة منه.",
                         "بيانات السور والأجزاء والصفحات: من Tanzil برخصة CC BY 3.0.",
-                        "التعرف على صوتك في التسميع: محرك النظام على جهازك، ولا يمر صوتك بخادم لنا.",
+                        // The owner's wording (5 Dec 2026): the phone's own speech service, its policy, no on-device promise.
+                        "التعرف على الصوت في التسميع يستخدم خدمة التعرف الخاصة بنظام الهاتف نفسه، وسياسة الخصوصية الخاصة بها هي التي تنطبق على الصوت.",
+                        "Speech recognition uses your device's built-in speech service, and that service's own privacy policy applies to your audio.",
                         "المكونات البرمجية: كلها برخصة Apache 2.0، وقائمتها الكاملة داخل التطبيق.",
                         // Quran Foundation's required credit, in their own words (letter of 5 Dec 2026). Pending for the
                         // next copy: added to the tree after approved-018 and deliberately not built into it.
