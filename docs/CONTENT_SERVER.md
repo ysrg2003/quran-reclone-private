@@ -328,3 +328,57 @@ Foundation" in `meta.json` and on the index page. The host serves this app's
 devices; it is not a public mirror of Quran Foundation content. Keep the sync at
 3 days or less, keep the client secret out of the app, and do not commit synced
 content to git.
+
+## 10. Recitation files and the fallback rules (1.0.11, approved-018)
+
+Added 5 Dec 2026. This is the part a person should read before changing any audio code.
+
+### What the host serves
+One file per reciter and surah: `/recitation/<reciter>/<surah>.json`, plus `/recitation/index.json` with the counts and
+byte sizes of every reciter. 12 reciters x 114 surahs = 1,368 files, 30,434,947 bytes. Each file carries:
+
+    { "reciter": 6, "surah": 1, "syncedAt": "...",
+      "verses": [ { "verse_number": 1, "verse_key": "1:1",
+                    "audio": { "url": "//mirrors.quranicaudio.com/everyayah/Husary_64kbps/001001.mp3",
+                               "segments": [[0,1,50,510],[1,2,520,1180],[2,3,1190,2340],[3,4,2350,4480]] } } ],
+      "audio_files": [ { "verse_key": "1:1", "url": "//mirrors.quranicaudio.com/everyayah/Husary_64kbps/001001.mp3" } ] }
+
+`verses[].audio.segments` and `audio_files[]` are there because they are exactly what the app already parsed from
+`api.quran.com/api/v4/verses/by_chapter?audio=<id>` and `api.quran.com/api/v4/recitations/<id>/by_chapter/<surah>`. That
+is deliberate: the app's parsers did not change, only the URL they open.
+
+`segments` rows are `[startWord0, endWordExclusive, startMs, endMs]` and are copied exactly as Quran Foundation sends
+them. A word that QF merged with a following pause is split evenly by `WordTimingRepository.expand` on the device; nothing
+is estimated on the host.
+
+The sync asks for each recitation in its own bootstrap call (`resources=recitations:<id>`): several resources of the same
+group in one request answer 422. A recitation that is not public is recorded in `index.json` as `notPublic` and is not
+fatal to the rest of the sync.
+
+### Which app paths use it, in order
+1. Per-word timings for the highlight: host file first, then `/verses/by_chapter`.
+2. Per-surah audio URL list for downloads: host file first, then `/recitations/<id>/by_chapter`.
+3. Single-ayah audio URL: host file first, then `/recitations/<id>/by_ayah`.
+4. Word alignment for the seven ayahs whose word count disagrees: API only (`/verses/by_key?words=true`). The host has no
+   per-word text and no word audio paths, so there is nothing to fall back from. See APPROVED-018.md for the measurements.
+
+The old API is never removed from any of these paths. The owner's rule is that the old server is always the fallback.
+
+### When the host answer is treated as a failure
+A host file is rejected and the API is asked whenever any of these is true:
+- the response is not 200;
+- the body is not JSON (the host serves its index page for a missing path, so this happens in practice);
+- the file's `reciter` or `surah` field is not the one requested - the reason those two fields are inside every file;
+- there are no verses, or every ayah in the file has an empty `segments` array (an empty 200 must never render as a
+  broken highlight);
+- for the audio list only: any row has a blank URL or a `verse_key` that is not of that surah, in which case the whole
+  file is dropped so a download cannot fail with "no link for ayah N".
+
+A build with an empty `CONTENT_BASE_URL` never tries the host and goes straight to the API, exactly as before.
+
+### The limit of that design, written down once
+The fallback is silent. Nothing on the device records which source served a request, so a successful phone run proves the
+app still works, not that the host was used. The host path is proven by two things instead: a direct GET on the file with
+the access key returning 200 with the expected content, and the value-by-value diff against the API recorded in
+docs/approved-018/APPROVED-018.md. If a future change needs the source to be visible on the device, that is a new
+feature, not a fix.
