@@ -60,21 +60,47 @@ object WordTimingRepository {
         }
     } catch (e: Exception) { null }
 
-    private fun fetchSurah(reciterId: Int, surah: Int): Map<Int, List<Seg>>? = try {
+    /** The host's own copy first (ContentBackend, one file per reciter and surah), the Quran Foundation API as the net. */
+    private fun fetchSurah(reciterId: Int, surah: Int): Map<Int, List<Seg>>? =
+        hostSurah(reciterId, surah) ?: apiSurah(reciterId, surah)
+
+    /**
+     * The host file is the same response the API gives, so the same parser reads it. A 200 that carries nothing usable
+     * (no verses, no segments anywhere, another reciter or surah, or a body that is not JSON) counts as a failure and the
+     * API is asked instead: an empty file must never look like "this reciter has no timings".
+     */
+    private fun hostSurah(reciterId: Int, surah: Int): Map<Int, List<Seg>>? {
+        if (!ContentBackend.enabled) return null
+        return try {
+            val c = ContentBackend.openConnection(ContentBackend.recitationUrl(reciterId, surah))
+            c.connectTimeout = 15000; c.readTimeout = 30000; c.setRequestProperty("Accept", "application/json")
+            if (c.responseCode != 200) null else {
+                val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                if (o.optInt("reciter", -1) != reciterId || o.optInt("surah", -1) != surah) null else {
+                    val m = parseVerses(o.getJSONArray("verses"))
+                    if (m.isEmpty() || m.values.all { it.isEmpty() }) null else m
+                }
+            }
+        } catch (e: Exception) { null }
+    }
+
+    private fun apiSurah(reciterId: Int, surah: Int): Map<Int, List<Seg>>? = try {
         val c = URI("https://api.quran.com/api/v4/verses/by_chapter/$surah?audio=$reciterId&per_page=300&fields=verse_key").toURL().openConnection() as HttpURLConnection
         c.connectTimeout = 15000; c.readTimeout = 30000; c.setRequestProperty("Accept", "application/json")
-        if (c.responseCode != 200) null else {
-            val verses = JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONArray("verses")
-            val out = HashMap<Int, List<Seg>>()
-            for (i in 0 until verses.length()) {
-                val v = verses.getJSONObject(i); val seg = v.optJSONObject("audio")?.optJSONArray("segments") ?: continue
-                val rows = ArrayList<IntArray>(seg.length())
-                for (j in 0 until seg.length()) { val a = seg.getJSONArray(j); if (a.length() >= 4) rows.add(intArrayOf(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3))) }
-                out[v.getInt("verse_number")] = expand(rows)
-            }
-            if (out.isEmpty()) null else out
-        }
+        if (c.responseCode != 200) null else parseVerses(JSONObject(c.inputStream.bufferedReader().use { it.readText() }).getJSONArray("verses")).ifEmpty { null }
     } catch (e: Exception) { null } // network failure is not cached
+
+    /** Shared by the host file and the API response: verse_number -> one window per word (empty lists kept as they are). */
+    private fun parseVerses(verses: JSONArray): Map<Int, List<Seg>> {
+        val out = HashMap<Int, List<Seg>>()
+        for (i in 0 until verses.length()) {
+            val v = verses.getJSONObject(i); val seg = v.optJSONObject("audio")?.optJSONArray("segments") ?: continue
+            val rows = ArrayList<IntArray>(seg.length())
+            for (j in 0 until seg.length()) { val a = seg.getJSONArray(j); if (a.length() >= 4) rows.add(intArrayOf(a.getInt(0), a.getInt(1), a.getInt(2), a.getInt(3))) }
+            out[v.getInt("verse_number")] = expand(rows)
+        }
+        return out
+    }
 
     /**
      * v16: turns Quran.Foundation `[startWord0, endWordExclusive, startMs, endMs]` rows into one window per word

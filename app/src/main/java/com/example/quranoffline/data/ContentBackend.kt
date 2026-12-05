@@ -16,6 +16,9 @@ object ContentBackend {
     fun tafsirUrl(book: Int, surah: Int) = "$baseUrl/tafsir/$book/$surah.json"
     fun pageUrl(page: Int) = "$baseUrl/mushaf/$MUSHAF_ID/$page.json"
 
+    /** One reciter and surah: per-ayah audio URLs plus the per-word segments, in the same shape api.quran.com returns. */
+    fun recitationUrl(reciter: Int, surah: Int) = "$baseUrl/recitation/$reciter/$surah.json"
+
     /**
      * The plain (imlaei) spelling of one surah, word by word, from the Quran Foundation Content API by way of our own
      * host. The app turns it into its own comparison forms on the device (RecognizerForms); nothing derived is served.

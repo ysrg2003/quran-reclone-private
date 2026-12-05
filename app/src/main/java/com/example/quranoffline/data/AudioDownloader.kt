@@ -4,6 +4,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URI
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Downloads one surah of ayah audio into [AudioPackStore]. Resumes partial files, honors 429/Retry-After. */
@@ -42,6 +43,7 @@ class AudioDownloader(
     }
 
     fun listUrls(surah: Int): Map<Int, String> {
+        hostUrls(surah)?.let { return it }
         val c = open("${QuranComAudio.API}/recitations/$reciterId/by_chapter/$surah?per_page=300")
         try {
             c.connectTimeout = 15000; c.readTimeout = 30000; c.setRequestProperty("Accept", "application/json")
@@ -56,6 +58,38 @@ class AudioDownloader(
             }
             return out
         } finally { c.disconnect() }
+    }
+
+    /**
+     * The host's own copy of the same per-surah list. Null when the host is off, or when its file carries nothing usable
+     * (no rows, a row without a URL, another reciter or surah, or a body that is not JSON), so the API list is used instead
+     * and a half-empty file can never fail a download with "no link for ayah N".
+     */
+    private fun hostUrls(surah: Int): Map<Int, String>? {
+        if (!ContentBackend.enabled) return null
+        return try {
+            val c = ContentBackend.openConnection(ContentBackend.recitationUrl(reciterId, surah))
+            c.connectTimeout = 15000; c.readTimeout = 30000; c.setRequestProperty("Accept", "application/json")
+            try {
+                if (c.responseCode != 200) null else {
+                    val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                    if (o.optInt("reciter", -1) != reciterId || o.optInt("surah", -1) != surah) null else {
+                        val rows = o.getJSONArray("audio_files")
+                        val out = HashMap<Int, String>()
+                        var bad = false
+                        for (i in 0 until rows.length()) {
+                            val r = rows.getJSONObject(i)
+                            val key = r.optString("verse_key", "").split(":")
+                            val url = r.optString("url", "")
+                            val a = if (key.size == 2 && key[0].toIntOrNull() == surah) key[1].toIntOrNull() else null
+                            if (a == null || a < 1 || url.isBlank()) { bad = true; break }
+                            out[a] = QuranComAudio.media(url, "https://verses.quran.com/")
+                        }
+                        if (bad || out.isEmpty()) null else out
+                    }
+                }
+            } finally { c.disconnect() }
+        } catch (e: Exception) { null }
     }
 
     /** Content-Length of one remote file, or null when unavailable. */
