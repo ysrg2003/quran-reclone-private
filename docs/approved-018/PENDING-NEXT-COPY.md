@@ -1,0 +1,21 @@
+# Pending for the next copy (not in approved-018)
+
+approved-018 is the build the owner approved on his phone on 5 Dec 2026 (sha b1ce3134, de023f2). It is not rebuilt,
+re-tagged or reopened. Everything below is already in the tree and will first appear in the next copy.
+
+## 1. Quran Foundation's credit sentence, in their own words
+
+- What: the exact sentence `Quran data provided by Quran Foundation` added to the credits screen, next to the Arabic
+  lines that already name the tafsir editions and the reciters.
+- Where: `MainActivity.kt`, the "من أين جاء كل شيء في التطبيق" card, last entry (line ~2093 at the time of writing).
+- Why: their letter of 5 Dec 2026 (basit@quran.com) requires the credits screen to show that sentence. The setup screen
+  already shows it (SetupScreenContent.kt:89); the credits screen stated the same in Arabic only.
+- Status: in the tree, not built. The commit that adds it carries `[skip ci]` on purpose so the APK build does not run
+  and approved-018 stays exactly as approved.
+- Nothing else about attribution changes: the reciters and the tafsir editions are already named in the same card, and
+  the source line naming Quran Foundation (quran.foundation) stays as it is.
+
+## 2. Anything else that lands before the next build
+
+Add it here, with the reason, so the next copy's record can say what changed since approved-018 without anyone having to
+diff the tree by hand.

@@ -83,3 +83,41 @@ No git tag and no release asset were created for this copy: the standing instruc
 or published APKs. The APK itself is archived outside git at
 /downloads/qs/backup/api-migration-2026-12-05/tarteelak-ayah-url-host.apk, and its sha256 is in SHA256SUMS.txt next to
 this file. If the owner wants a tag and a release page like 016 has, that is a separate, explicit step.
+
+## Host access control, checked 5 Dec 2026
+
+Quran Foundation's letter of 5 Dec 2026 allows a shared per-app key header provided it is injected at build time, never
+committed, rotated if it leaks, and provided the host is never a public mirror. Checked live on that day:
+
+- Without the key every path answers 403: `/meta.json`, `/recitation/6/1.json`, `/forms/1.json`, `/tafsir/16/1.json`,
+  `/mushaf/2/1.json`, and also `/`, `/index.html`, `/privacy.html` and `/robots.txt`.
+- With the key the same paths answer 200. The key value that the host accepts is present in this build's classes.dex
+  (checked by byte presence; the value is never printed or committed).
+- The gate is a Cloudflare Pages worker (`quran-content/site/_worker.js`). It enforces when the Pages variable
+  `TARTEELAK_ENFORCE` is "1" and compares the request header `x-tarteelak-key` with the Pages secret
+  `TARTEELAK_CONTENT_KEY`, which the sync workflow writes from the repository secret.
+
+So the 1,368 recitation files are not readable by anyone who has the URL, and this is not a public mirror.
+**`TARTEELAK_ENFORCE` is load-bearing: if it is unset in a deploy, the whole host becomes public.** Never deploy the host
+without it set to "1".
+
+## Deliberate difference from Quran Foundation's letter (recorded 5 Dec 2026)
+
+Their letter asks for the recogniser table to be built at build time from a synced `quran_core` copy. This project does
+not do that, on purpose:
+
+- `quran_core` carries `text_uthmani` only. The snapshot (31,984,007 bytes, 90,345 records) has no imlaei text, so it
+  cannot supply the comparison spelling at all.
+- Instead the backend sync writes `forms/<surah>.json` from the Content API's `/quran/verses/imlaei` on the same host and
+  token, and the app fetches a surah's file, keeps it locally and refreshes anything older than 7 days.
+- The effect their letter is after is met and then some: nothing derived is committed to the repository and nothing
+  derived is shipped in the APK. The merge rule that turns their tokens into comparison forms is this app's own code
+  (`RecognizerForms.kt`) and is never published as data.
+- What was verified when the table left the tree: the generated forms matched the old committed table for all 6,226
+  ayahs it contained (0 different, same order) and the generated set has 3 more ayahs the old file lacked (37:130, 60:1,
+  71:2). It is identical where comparable, with three additions, not byte-identical as a file.
+
+## Pending for the next copy (NOT in this build)
+
+See PENDING-NEXT-COPY.md next to this file. It lists what is already in the tree but deliberately absent from
+approved-018, so the next build carries it and the owner is told before it appears.

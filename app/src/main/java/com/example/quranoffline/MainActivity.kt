@@ -2088,6 +2088,9 @@ private fun SettingsScreen(
                         "بيانات السور والأجزاء والصفحات: من Tanzil برخصة CC BY 3.0.",
                         "التعرف على صوتك في التسميع: محرك النظام على جهازك، ولا يمر صوتك بخادم لنا.",
                         "المكونات البرمجية: كلها برخصة Apache 2.0، وقائمتها الكاملة داخل التطبيق.",
+                        // Quran Foundation's required credit, in their own words (letter of 5 Dec 2026). Pending for the
+                        // next copy: added to the tree after approved-018 and deliberately not built into it.
+                        "Quran data provided by Quran Foundation",
                     ))
                 }
                 item {
