@@ -22,8 +22,7 @@ jobs:
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - name: Unit tests
         # The in-process Kotlin compiler ran out of metaspace on the runner's default JVM settings.
-        run: gradle -q --no-daemon -Pkotlin.compiler.execution.strategy=in-process \
-          -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g" :app:testOnlineDebugUnitTest
+        run: gradle -q --no-daemon -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g" :app:testOnlineDebugUnitTest
       - name: Signed release APK
         env:
           KS_B64: ${{ secrets.RECLONE_KS_B64 }}
@@ -31,8 +30,7 @@ jobs:
         run: |
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           export RECLONE_KS="$RUNNER_TEMP/release.jks"
-          gradle -q --no-daemon -Pkotlin.compiler.execution.strategy=in-process \
-            -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g" :app:assembleOnlineRelease \
+          gradle -q --no-daemon -Pkotlin.compiler.execution.strategy=in-process -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g" :app:assembleOnlineRelease \
             -x lintVitalOnlineRelease -x lintVitalAnalyzeOnlineRelease -x lintVitalReportOnlineRelease
           rm -f "$RUNNER_TEMP/release.jks"
       - name: Verify signature and record hashes
