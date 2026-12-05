@@ -24,7 +24,7 @@ import java.io.OutputStream
  */
 object ParsedCache {
     private const val MAGIC = 0x51434143 // "QCAC"
-    private const val FORMAT = 1
+    private const val FORMAT = 2
     private const val END = 0x454E4421
 
     private fun dir(context: Context): File = File(context.applicationContext.filesDir, "parsed_cache").also { it.mkdirs() }
@@ -40,35 +40,37 @@ object ParsedCache {
         context: Context,
         name: String,
         sizeHint: Int,
+        variant: Long = 0L,
         build: () -> T,
         write: (DataOutputStream, T) -> Unit,
         read: (DataInputStream) -> T,
     ): T {
         val file = File(dir(context), "$name.bin")
         val sig = signature(context)
-        val cached = runCatching { readFile(file, sig, sizeHint, read) }.getOrNull()
+        val cached = runCatching { readFile(file, sig, sizeHint, read, variant) }.getOrNull()
         if (cached != null) return cached
         runCatching { file.delete() }
         val built = build()
-        runCatching { writeFile(file, sig, sizeHint, built, write) }
+        runCatching { writeFile(file, sig, sizeHint, built, write, variant) }
         return built
     }
 
-    fun <T> readFile(file: File, sig: Long, sizeHint: Int, read: (DataInputStream) -> T): T? {
-        if (!file.isFile || file.length() < 24) return null
+    /** [variant] lets a caller rebuild when data it merged in changes without the app being updated (e.g. downloaded forms). */
+    fun <T> readFile(file: File, sig: Long, sizeHint: Int, read: (DataInputStream) -> T, variant: Long = 0L): T? {
+        if (!file.isFile || file.length() < 32) return null
         DataInputStream(BufferedInputStream(file.inputStream(), 1 shl 16)).use { input ->
-            if (input.readInt() != MAGIC || input.readInt() != FORMAT || input.readLong() != sig || input.readInt() != sizeHint) return null
+            if (input.readInt() != MAGIC || input.readInt() != FORMAT || input.readLong() != sig || input.readInt() != sizeHint || input.readLong() != variant) return null
             val value = read(input)
             if (input.readInt() != END || input.read() != -1) return null
             return value
         }
     }
 
-    fun <T> writeFile(file: File, sig: Long, sizeHint: Int, value: T, write: (DataOutputStream, T) -> Unit) {
+    fun <T> writeFile(file: File, sig: Long, sizeHint: Int, value: T, write: (DataOutputStream, T) -> Unit, variant: Long = 0L) {
         val tmp = File(file.parentFile, file.name + ".tmp")
         try {
             DataOutputStream(BufferedOutputStream(tmp.outputStream(), 1 shl 16)).use { out ->
-                out.writeInt(MAGIC); out.writeInt(FORMAT); out.writeLong(sig); out.writeInt(sizeHint)
+                out.writeInt(MAGIC); out.writeInt(FORMAT); out.writeLong(sig); out.writeInt(sizeHint); out.writeLong(variant)
                 write(out, value)
                 out.writeInt(END)
             }

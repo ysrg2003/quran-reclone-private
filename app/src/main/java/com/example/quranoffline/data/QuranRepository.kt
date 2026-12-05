@@ -45,6 +45,8 @@ class QuranRepository(
         else {
             val data = ParsedCache.load(
                 appContext, "quran", 6236,
+                // The comparison forms are downloaded, so a new copy of them must rebuild this cache.
+                variant = RecognizerForms.signature(appContext),
                 build = { ParsedCache.QuranData(fromJson(), lastSpacedForms) },
                 write = ParsedCache::writeQuran,
                 read = ParsedCache::readQuran,
@@ -59,27 +61,19 @@ class QuranRepository(
 
     /**
      * Adds the standard spelling a speech-to-text service writes for each word.
-     * Comparison only; displayed Quran text is never changed. Missing asset or
-     * ayahs with a different word count keep the previous behavior.
+     * Comparison only; displayed Quran text is never changed.
+     *
+     * The forms are built on the device from the copy in the app's own files folder (RecognizerForms), which the
+     * content host fills with the plain spelling of each surah. Before that copy exists (first launch without
+     * internet, or the offline build, which has no content host) every word keeps the forms it already has, and the
+     * ayahs that cannot be aligned keep theirs even when it does.
      */
     private fun withRecognizerForms(base: List<QuranAyah>): List<QuranAyah> {
-        val forms = runCatching {
-            val raw = appContext.assets.open("quran/recognizer_forms.json").bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val root = JSONObject(raw).getJSONObject("ayahs")
-            HashMap<String, List<String>>(root.length()).also { map ->
-                root.keys().forEach { key ->
-                    val array = root.getJSONArray(key)
-                    map[key] = List(array.length()) { array.getString(it) }
-                }
-            }
-        }.getOrNull() ?: return base
+        val forms = RecognizerForms.readCached(appContext, RecognizerForms.wordCounts(base))
+        if (forms.isEmpty()) return base
         lastSpacedForms = forms.values.flatten().filter { it.contains(' ') }
-        RecognizerSpacedForms.register(lastSpacedForms)
-        return base.map { ayah ->
-            val list = forms["${ayah.surah}:${ayah.ayah}"]
-            if (list == null || list.size != ayah.words.size) ayah
-            else ayah.copy(words = ayah.words.mapIndexed { i, w -> w.copy(recognizedForms = w.recognizedForms + list[i]) })
-        }
+        RecognizerForms.registerSpaced(forms)
+        return RecognizerForms.applyTo(base, forms)
     }
 
     fun allAyahs(): List<QuranAyah> = ayahs

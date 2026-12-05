@@ -50,3 +50,28 @@ export function mushafPages(snapshot, keyById) {
   }
   return out;
 }
+
+// ---- Speech-comparison words (app 1.0.12+). The plain (imlaei) spelling of every ayah, exactly as the snapshot carries it,
+// split into words and nothing else. The app builds its own comparison forms from these on the device, so nothing derived
+// from this text is published here and no table ships in the APK.
+// Only a field whose name says imlaei is accepted. A different text (uthmani, indopak) is NOT a substitute.
+/** quran_core snapshot -> { [surah]: { verses: { "1:1": ["word", ...] } } } */
+export function imlaeiWordsBySurah(coreSnapshot) {
+  const out = {};
+  for (const r of coreSnapshot.records || []) {
+    if (r.record_type !== 'verse') continue;
+    const field = Object.keys(r).find((k) => /imlaei/i.test(k) && typeof r[k] === 'string' && r[k].trim());
+    if (!field) continue;
+    const key = r.verse_key || (r.chapter_id && r.verse_number ? `${r.chapter_id}:${r.verse_number}` : '');
+    const s = Number(String(key).split(':')[0]);
+    if (!s || !String(key).includes(':')) continue;
+    (out[s] ||= { verses: {} }).verses[key] = r[field].trim().split(/\s+/);
+  }
+  return out;
+}
+
+/** Field names of one verse record, so a sync can say what the snapshot actually carries. Names only, no content. */
+export function verseRecordFields(coreSnapshot) {
+  const r = (coreSnapshot.records || []).find((x) => x.record_type === 'verse');
+  return r ? Object.keys(r).sort() : [];
+}

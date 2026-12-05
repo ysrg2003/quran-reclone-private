@@ -39,7 +39,9 @@ The app builds URLs as `{base}/tafsir/{book}/{surah}.json` and
 /tafsir/90/114.json
 /mushaf/2/1.json          mushaf 2 (QCF V1 layout), page 1
 /mushaf/2/604.json        … one file per page
-/meta.json                syncedAt, environment, missing resources, credit
+/forms/1.json             plain (imlaei) words of surah 1, used for speech comparison
+/forms/114.json           … one file per surah
+/meta.json                syncedAt, environment, missing resources, forms outcome, credit
 /_headers                 cache header (Cloudflare Pages)
 /_worker.js               optional access gate, see section 7
 ```
@@ -60,6 +62,21 @@ Mushaf file:
 ```
 
 `words` are in reading order; each entry is `[line_number, is_verse_end]`.
+
+Forms file (added 2026-12-05):
+
+```json
+{"surah":1,"verses":{"1:1":["بِسْمِ","ٱللَّهِ","ٱلرَّحْمَٰنِ","ٱلرَّحِيمِ"]},"syncedAt":"…"}
+```
+
+Each ayah is its plain (imlaei) text split into words, exactly as the
+`quran_core` snapshot carries it, in reading order, with nothing removed or
+added. The app turns these into its own comparison forms on the device: the
+rule that joins a standalone particle to the following word is the app's, not
+the server's, so the host serves the text as it came and never a derived table.
+Only a field whose name says imlaei is accepted; if the snapshot has none, the
+sync publishes no forms and `meta.json` says so (`forms.published: false` with
+the verse record's field names).
 
 ## 3. What you need
 
@@ -86,6 +103,10 @@ the output directory is built at run time and thrown away after publishing.
   crosses a surah boundary, and sorts by ayah.
 - `verseKeyById(coreSnapshot)` maps verse ids to `surah:ayah` keys from the
   `quran_core:1` snapshot.
+- `imlaeiWordsBySurah(coreSnapshot)` groups the plain (imlaei) text of each
+  verse into words per surah, for `forms/<surah>.json`. It accepts only a field
+  whose name contains `imlaei`; another text (uthmani, indopak) is not a
+  substitute, so a snapshot without it publishes nothing.
 - `mushafPages(snapshot, keyById)` turns `mushaf_word` records into pages:
   sorted by line then position, grouped into verses, each word reduced to
   `[line, is_end]`.

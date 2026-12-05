@@ -199,6 +199,36 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private var formsWatchStarted = false
+
+    /**
+     * Fetches the plain-spelling copy the recitation comparison needs, then applies it to the loaded ayahs without a
+     * restart. Both flavours carry a forms host (see ContentBackend.formsBaseUrl): the offline build uses it only when
+     * a connection exists, and every word keeps the comparison forms it already has until then.
+     */
+    private fun startRecognizerFormsWatch() {
+        if (formsWatchStarted) return
+        formsWatchStarted = true
+        if (!ContentBackend.formsEnabled) return
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val loaded = state.value
+            if (loaded.allAyahs.isEmpty()) return@launch
+            if (!withContext(Dispatchers.IO) { RecognizerForms.needsRefresh(app) }) return@launch
+            if (!hasInternet(app)) return@launch
+            val written = withContext(Dispatchers.IO) { runCatching { RecognizerForms.refresh(app) }.getOrDefault(0) }
+            if (written == 0) return@launch
+            val counts = RecognizerForms.wordCounts(loaded.allAyahs)
+            val forms = withContext(Dispatchers.IO) { RecognizerForms.readCached(app, counts) }
+            if (forms.isEmpty()) return@launch
+            val now = state.value
+            val upgraded = RecognizerForms.applyTo(now.allAyahs, forms)
+            val byKey = upgraded.associateBy { it.surah to it.ayah }
+            state.value = now.copy(allAyahs = upgraded, ayahs = now.ayahs.map { byKey[it.surah to it.ayah] ?: it })
+            LaunchTiming.mark("recognizer forms applied")
+        }
+    }
+
     private fun hasInternet(app: Application): Boolean = runCatching {
         val cm = app.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
@@ -395,6 +425,7 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
                 // The setup screen covers all three phases now, so the layout download starts here, while the screen is still up,
                 // and the layout is applied under it: the reader composes once, with the final layout, and never jumps.
                 startLayoutWatch()
+                startRecognizerFormsWatch()
                 // The line-fit pass measures every line of all 604 pages. It starts only after the entrance animation has finished,
                 // so the motion is never competing with ~9,000 text measurements, and it reports into the same bar.
                 viewModelScope.launch {

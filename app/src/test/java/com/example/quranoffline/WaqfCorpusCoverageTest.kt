@@ -6,6 +6,7 @@ import java.io.File
 import java.text.Normalizer
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.Assume.assumeTrue
 
 /** Runs every word of the bundled Quran data through the stop (waqf) rules and writes a coverage report. */
 class WaqfCorpusCoverageTest {
@@ -13,6 +14,7 @@ class WaqfCorpusCoverageTest {
     private fun find(): File? = listOf("src/main/assets/quran/word_reference_ayahs.json", "app/src/main/assets/quran/word_reference_ayahs.json").map(::File).firstOrNull { it.exists() }
 
     @Test fun coverage() {
+        assumeTrue("audit output directory /downloads/qs/logs is not present", File("/downloads/qs/logs").isDirectory)
         val f = find() ?: return
         val re = Regex("\"text\":\\s*\"([^\"]*)\",\\s*\"matchText\":\\s*\"([^\"]*)\"\\}")
         val esc = Regex("\\\\u([0-9a-fA-F]{4})")

@@ -50,6 +50,9 @@ android {
             buildConfigField("String", "CONTENT_BASE_URL", "\"" + (System.getenv("RECLONE_CONTENT_URL") ?: "") + "\"")
             // Access key the host checks once enforcement is on. Supplied at build time; never in the repository.
             buildConfigField("String", "CONTENT_KEY", "\"" + (System.getenv("RECLONE_CONTENT_KEY") ?: "") + "\"")
+            // Speech-comparison forms only. The online build uses the same host as everything else.
+            buildConfigField("String", "FORMS_BASE_URL", "\"" + (System.getenv("RECLONE_CONTENT_URL") ?: "") + "\"")
+            buildConfigField("String", "FORMS_KEY", "\"" + (System.getenv("RECLONE_CONTENT_KEY") ?: "") + "\"")
         }
         create("offline") {
             dimension = "distribution"
@@ -58,6 +61,10 @@ android {
             buildConfigField("boolean", "OFFLINE_DISTRIBUTION", "true")
             buildConfigField("String", "CONTENT_BASE_URL", "\"\"")
             buildConfigField("String", "CONTENT_KEY", "\"\"")
+            // The offline build keeps its text and audio bundled and needs no connection to work. It may still fetch the
+            // speech-comparison forms when a connection happens to be there; with no connection it uses what it has.
+            buildConfigField("String", "FORMS_BASE_URL", "\"" + (System.getenv("RECLONE_CONTENT_URL") ?: "https://quran-content.pages.dev") + "\"")
+            buildConfigField("String", "FORMS_KEY", "\"" + (System.getenv("RECLONE_CONTENT_KEY") ?: "") + "\"")
         }
     }
 

@@ -17,6 +17,25 @@ object ContentBackend {
     fun pageUrl(page: Int) = "$baseUrl/mushaf/$MUSHAF_ID/$page.json"
 
     /**
+     * The plain (imlaei) spelling of one surah, word by word, from the Quran Foundation Content API by way of our own
+     * host. The app turns it into its own comparison forms on the device (RecognizerForms); nothing derived is served.
+     *
+     * Kept separate from [baseUrl] on purpose: the offline build carries its text and audio and has no content host,
+     * but it may still fetch these words when a connection happens to exist.
+     */
+    @Volatile var formsBaseUrl: String = BuildConfig.FORMS_BASE_URL.trim().trimEnd('/')
+    @Volatile var formsKey: String = BuildConfig.FORMS_KEY.trim()
+    val formsEnabled: Boolean get() = formsBaseUrl.isNotEmpty()
+    fun formsUrl(surah: Int) = "$formsBaseUrl/forms/$surah.json"
+
+    /** Opens a forms URL with the forms access key. The host answers 403 without it once enforcement is on. */
+    fun openFormsConnection(url: String): HttpURLConnection {
+        val c = URI(url).toURL().openConnection() as HttpURLConnection
+        if (formsKey.isNotEmpty()) c.setRequestProperty("x-tarteelak-key", formsKey)
+        return c
+    }
+
+    /**
      * 1.0.3 archives: a full layout is 10 requests instead of 604, a full tafsir book 8 instead of 114.
      * The ranges are the same as TAFSIR_PACKS / MUSHAF_PACK_SIZE in backend/transform.mjs. The per-file URLs above stay in use for single surahs and as the fallback.
      */

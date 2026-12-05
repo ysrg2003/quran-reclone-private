@@ -101,14 +101,17 @@ sha256sum app/build/outputs/apk/online/release/app-online-release.apk
 
 The Quran text, page layout, pronunciation reference, timing data, metadata and the KFGQPC font are in the repository under `app/src/main/assets/quran/` and `app/src/main/res/font/`.
 
-## Derived files kept in the repository
+## Comparison forms (not in the repository)
 
-`app/src/main/assets/quran/recognizer_forms.json` (0.95 MB) is generated data that is committed on purpose: it is the exact table the shipped app was built and tested with, and keeping it means a build needs no network. Its only job is to let a correct recitation match when Android's `SpeechRecognizer` writes a word the way speech-to-text normally spells it.
+Nothing derived from Quran Foundation text is committed. The ordinary written
+spelling used to compare a recitation with the Quran word is fetched at run time
+from the content host (`{base}/forms/{surah}.json`, built by the backend from a
+Content Sync snapshot) and stored on the device. See
+[CONTENT_SERVER.md](CONTENT_SERVER.md) and [THIRD_PARTY_FILES.md](THIRD_PARTY_FILES.md).
 
-- Regenerate: `python3 tools/gen_recognizer_forms.py --write`
-- Compare without touching the file: `python3 tools/gen_recognizer_forms.py --check`
-- The build does not generate it. If it is missing the app still compiles and runs: `data/QuranRepository.kt` (`withRecognizerForms`) keeps its previous behaviour when the asset cannot be read.
-- Where it came from, the terms that apply and the open question with Quran Foundation are in [THIRD_PARTY_FILES.md](THIRD_PARTY_FILES.md).
+- The online build needs `RECLONE_CONTENT_URL` for these forms; the offline build has no content host, so it uses only the comparison data bundled with the Quran text.
+- Without the copy, the app still compiles and runs: `data/QuranRepository.kt` (`withRecognizerForms`) leaves every word with the forms it already has.
+- `python3 tools/gen_recognizer_forms.py` no longer exists; the merge rule lives in `data/RecognizerForms.kt`.
 
 ## CI
 

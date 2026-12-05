@@ -8,7 +8,7 @@ This app is free. It is not affiliated with or endorsed by Quran Foundation, KFG
 - Tanzil metadata: Creative Commons Attribution 3.0.
 - Libraries: Apache License 2.0.
 - Voice recitation uses the Android system speech recognizer. The app does not bundle any speech model.
-- Speech matching forms (`recognizer_forms.json`) come from the Quran.com API v4 `text_imlaei` text, stripped and joined by this project. They are used for comparison only and are never displayed.
+- Speech matching forms are built inside the app from the plain (imlaei) spelling it fetches from its own content server, which gets it from Quran Foundation through Content Sync. They are used for comparison only, are never displayed, and no table of them is bundled or published.
 - The app bundles no audio file. Reminders use the system notification sound.
 
 Contact for rights holders who want a credit corrected or content removed: https://tarteelak-site.vercel.app/ , or open an issue at https://github.com/ysrg2003/tarteelak .

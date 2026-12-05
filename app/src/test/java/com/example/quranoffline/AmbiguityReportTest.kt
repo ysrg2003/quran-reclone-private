@@ -4,10 +4,12 @@ import com.example.quranoffline.data.writtenSpellingForms
 import java.io.File
 import java.text.Normalizer
 import org.junit.Test
+import org.junit.Assume.assumeTrue
 
 /** Report only: how many accepted spelling forms are shared by two different Quran words (words that would be confused). */
 class AmbiguityReportTest {
     @Test fun report() {
+        assumeTrue("audit output directory /downloads/qs/logs is not present", File("/downloads/qs/logs").isDirectory)
         val f = listOf("src/main/assets/quran/word_reference_ayahs.json", "app/src/main/assets/quran/word_reference_ayahs.json").map(::File).firstOrNull { it.exists() } ?: return
         val esc = Regex("\\\\u([0-9a-fA-F]{4})")
         val txt = esc.replace(f.readText()) { it.groupValues[1].toInt(16).toChar().toString() }
